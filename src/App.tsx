@@ -1,159 +1,189 @@
-import React, { useEffect } from 'react';
-import { GameHeader } from './components/GameHeader';
-import { CommunityCardRail } from './components/CommunityCardRail';
-import { CommunityBoard } from './components/CommunityBoard';
-import { BettingDashboard } from './components/BettingDashboard';
-import { EventToast } from './components/EventToast';
-import { ChatDrawer } from './components/ChatDrawer';
-import { useGameStore } from './store/gameStore';
-import { useGameTimer } from './hooks/useGameTimer';
+import React, { useEffect, useRef, useState } from 'react';
+import type { Card } from './types/game';
+import { dealRace, finishTurn, handLabels, MIN_BET, newRace, phases, scoreName, visibleByPhase } from './utils/localRace';
+import './racetrack.css';
+
+const suitNames = { '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs', '♠': 'spades' };
+const number = (value: number) => value.toLocaleString('en-US');
+
+function Horseshoe() {
+  return (
+    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <path d="M10 8c-9 13-3 25 10 25S39 21 30 8l-5 4c6 9 2 15-5 15s-11-6-5-15l-5-4Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M9 17h2l-.4 5m20.4-5h-2l.4 5M17 30h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function RaceCard({ card, hidden = false }: { card?: Card; hidden?: boolean }) {
+  if (hidden) return <span className="race-card race-card--back" role="img" aria-label="Hidden card"><Horseshoe /></span>;
+  if (!card) return <span className="race-card race-card--empty" aria-hidden="true">◇</span>;
+  const red = card.suit === '♥' || card.suit === '♦';
+  return (
+    <span className={`race-card race-card--face${red ? ' race-card--red' : ''}`} role="img" aria-label={`${card.rank} of ${suitNames[card.suit]}`}>
+      <span className="race-card__rank" aria-hidden="true">{card.rank}</span>
+      <span className="race-card__suit" aria-hidden="true">{card.suit}</span>
+    </span>
+  );
+}
 
 export default function App() {
-  const {
-    // Game state
-    currentRound,
-    timeRemaining,
-    roundProgress,
-    isAnimating,
-    
-    // Player state
-    players,
-    selectedHands,
-    betAmount,
-    isReady,
-    
-    // Game entities
-    hands,
-    board,
-    
-    // UI state
-    toastMessages,
-    chatMessages,
-    
-    // Actions
-    initializeGame,
-    selectHand,
-    setBetAmount,
-    setReady,
-    dismissToast,
-    addChatMessage,
-    setAnimationState,
-    canReady
-  } = useGameStore();
-
-  // Initialize game on mount
+  const [race, setRace] = useState(() => newRace(dealRace()));
+  const [picks, setPicks] = useState<number[]>([]);
+  const [stake, setStake] = useState(MIN_BET);
+  const stageHeading = useRef<HTMLHeadingElement>(null);
+  const { phase, turn, balances, tickets, result } = race;
+  const visible = visibleByPhase[phase];
+  const chips = balances[turn];
+  const total = stake * picks.length;
+  const pot = tickets.reduce((sum, ticket) => sum + ticket.chips, 0);
+  const matchOver = balances.some(balance => balance < MIN_BET);
+  const seatName = (seat: number) => `Player ${seat + 1}`;
+  const maxStake = Math.max(MIN_BET, Math.floor(chips / Math.max(1, picks.length)));
+  const hasPlayed = useRef(false);
   useEffect(() => {
-    initializeGame();
-  }, [initializeGame]);
+    if (hasPlayed.current) stageHeading.current?.focus();
+  }, [phase, race.raceNumber]);
 
-  // Use the timer hook
-  useGameTimer();
+  function togglePick(hand: number) {
+    const next = picks.includes(hand) ? picks.filter(index => index !== hand) : [...picks, hand];
+    setPicks(next);
+    setStake(Math.min(stake, Math.max(MIN_BET, Math.floor(chips / Math.max(1, next.length)))));
+  }
 
-  const handleHandSelect = (handId: string) => {
-    if (selectedHands.includes(handId)) {
-      // Deselect hand
-      const newSelected = selectedHands.filter(id => id !== handId);
-      useGameStore.setState({ selectedHands: newSelected });
-    } else {
-      // Select hand
-      selectHand(handId);
-    }
-  };
+  function submitTurn(ticket: number[]) {
+    hasPlayed.current = true;
+    setRace(current => finishTurn(current, race.raceNumber, phase, turn, ticket, stake));
+    setPicks([]);
+    setStake(MIN_BET);
+  }
 
-  const handleReady = () => {
-    if (canReady()) {
-      setReady(true);
-    }
-  };
-
-  const handleDismissToast = (id: string) => {
-    dismissToast(id);
-  };
-
-  const handleSendMessage = (message: string) => {
-    addChatMessage({
-      player: 'You',
-      message,
-      type: 'message'
-    });
-  };
-
-  const handleSendReaction = (reaction: string) => {
-    addChatMessage({
-      player: 'You',
-      message: reaction,
-      type: 'reaction'
-    });
-  };
-
-  const handleAnimationComplete = () => {
-    setAnimationState(false);
-  };
-
-  const playerChips = players.find(p => p.id === '1')?.chips || 1250;
+  function nextRace() {
+    const deal = dealRace();
+    setRace(current => current.result ? newRace(deal, current) : current);
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[var(--color-dark-leather)] via-[var(--color-leather-brown)] to-[var(--color-dark-leather)]">
-      {/* Game Header */}
-      <GameHeader
-        currentRound={currentRound}
-        timeRemaining={timeRemaining}
-        roomCode="TXHS42"
-        players={players}
-        roundProgress={roundProgress}
-      />
+    <div className="race">
+      <main className="race-program">
+        <header className="race-mast">
+          <div className="race-mast__strap">
+            <span>THE TRACK PROGRAM</span>
+            <span className="race-mast__edition">2-PLAYER LOCAL <span aria-hidden="true">◆</span> PLAY CHIPS</span>
+          </div>
+          <div className="race-mast__body">
+            <div>
+              <h1>Texas Hold <em>Your Horses</em></h1>
+              <p>Two players, one screen. Back the poker hand you think will win. The Dark Horse is your mystery pick.</p>
+            </div>
+            <div className="race-seal" aria-hidden="true"><Horseshoe /><span>TRACK CLUB</span></div>
+          </div>
+        </header>
 
-      {/* Main Game Area */}
-      <main className="flex-1 pt-8 pb-32 space-y-8">
-        {/* Community Card Rail */}
-        <CommunityCardRail
-          hands={hands}
-          selectedHands={selectedHands}
-          onHandSelect={handleHandSelect}
-          isBettingLocked={useGameStore.getState().isBettingLocked()}
-        />
+        <section className={`race-board${result ? ' race-board--finish' : ''}`} aria-labelledby="race-board-title">
+          <ol className="race-phases" aria-label="Race stages">
+            {phases.map((label, index) => (
+              <li key={label} data-stage={index < phase ? 'past' : index === phase ? 'current' : 'future'} aria-current={index === phase ? 'step' : undefined}>
+                <span>{String(index + 1).padStart(2, '0')}</span><strong>{label}</strong>
+              </li>
+            ))}
+          </ol>
+          <div className="race-board__body">
+            <div className="race-board__info">
+              <span className="race-label">THE COMMUNITY BOARD</span>
+              <h2 id="race-board-title" tabIndex={-1} ref={stageHeading}>{phases[phase]}</h2>
+              <p>{['The flop is up next.', 'Three cards on the board.', 'Four cards on the board.', 'The river and the Dark Horse are revealed.'][phase]}</p>
+            </div>
+            <div className="race-board__cards" aria-label={`${visible} of 5 community cards dealt`}>
+              {race.board.map((card, index) => (
+                <span key={`${race.raceNumber}-${index}`} className={index < visible ? 'race-dealt' : undefined}>
+                  <RaceCard card={index < visible ? card : undefined} />
+                </span>
+              ))}
+            </div>
+            <div className="race-clock">
+              <span className="race-label">TOTAL POT</span>
+              <strong>{number(pot)} <small>chips</small></strong>
+            </div>
+          </div>
+        </section>
 
-        {/* Community Board (Flop, Turn, River) */}
-        <CommunityBoard
-          currentRound={currentRound}
-          onAnimationComplete={handleAnimationComplete}
-        />
+        <section className="race-seats" aria-label="Player chip counts">
+          {balances.map((balance, seat) => (
+            <div key={seat} data-active={!result && turn === seat}>
+              <strong>{seatName(seat)}</strong>
+              <span>{number(balance)} chips</span>
+              {!result && turn === seat && <small>YOUR TURN</small>}
+            </div>
+          ))}
+        </section>
+
+        <section className="race-field" aria-labelledby="race-field-title">
+          <div className="race-section-title"><h2 id="race-field-title">The field</h2><span className="race-label">{result ? 'FINAL RANKINGS' : 'PICK ONE OR MORE HANDS'}</span></div>
+          <div className="race-field__grid">
+            {race.hands.map((cards, index) => {
+              const picked = picks.includes(index);
+              const dark = index === 4;
+              const winner = result?.winners.includes(index);
+              const backed = tickets.filter(ticket => ticket.hand === index).reduce((sum, ticket) => sum + ticket.chips, 0);
+              const content = <>
+                <span className="race-entry__top"><strong>{handLabels[index]}</strong><span className="race-entry__state">{result ? winner ? 'WINNER' : 'FINISHED' : picked ? 'PICKED' : dark ? 'MYSTERY' : ''}</span></span>
+                <span className={`race-entry__cards${dark && result ? ' race-dealt' : ''}`}>{cards.map((card, position) => <RaceCard key={position} card={dark && !result ? undefined : card} hidden={dark && !result} />)}</span>
+                <span className="race-entry__pot">{result ? scoreName(result.scores[index]) : `${number(backed)} chips backed`}</span>
+              </>;
+              const cls = `race-entry${dark ? ' race-entry--dark' : ''}${winner ? ' race-entry--winner' : ''}`;
+              return result ? <article key={index} className={cls}>{content}</article>
+                : <button key={index} type="button" className={cls} disabled={chips < MIN_BET} aria-pressed={picked} onClick={() => togglePick(index)}>{content}</button>;
+            })}
+          </div>
+        </section>
+
+        {result ? (
+          <section className="race-finish" aria-labelledby="race-finish-title">
+            <div className="race-finish__heading">
+              <div><span className="race-label">OFFICIAL RESULT</span>
+                <h2 id="race-finish-title">{result.winners.map(index => handLabels[index]).join(' · ')}{result.winners.length === 1 ? ' wins!' : ' tie!'}</h2>
+                <p>{!result.pot ? 'No bets this race.' : result.refunded ? 'Nobody backed a winner. All bets were returned.' : `${number(result.pot)} chips paid out to the players who backed the winner${result.winners.length > 1 ? 's' : ''}.`}</p>
+              </div>
+              <button type="button" className="race-action" onClick={nextRace}>{matchOver ? 'Start new match' : 'Deal next race'}</button>
+            </div>
+            <div className="race-payouts">
+              {balances.map((balance, seat) => {
+                const net = result.credits[seat] - tickets.filter(ticket => ticket.seat === seat).reduce((sum, ticket) => sum + ticket.chips, 0);
+                return <div key={seat}><strong>{seatName(seat)}</strong><span>{number(result.credits[seat])} {result.refunded ? 'returned' : 'paid'} · {net > 0 ? '+' : ''}{number(net)} net · {number(balance)} total</span></div>;
+              })}
+            </div>
+            {matchOver && <p className="race-match">Match over: {seatName(balances[0] > balances[1] ? 0 : 1)} wins. A new match resets both stacks.</p>}
+          </section>
+        ) : (
+          <section className="race-ticket" aria-label="Betting ticket">
+            <div className="race-ticket__summary">
+              <span className="race-label">RACE {race.raceNumber} · {seatName(turn).toUpperCase()}’S TICKET</span>
+              <strong>{number(chips)} <small>chips available</small></strong>
+              <p>{chips < MIN_BET ? 'Not enough chips to bet. You can still pass.' : picks.length ? `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'} · ${number(total)} chips total${total > chips ? ' (too many chips)' : ''}` : 'Pick a hand or pass this stage.'}</p>
+            </div>
+            <div className="race-ticket__stake">
+              <span className="race-label">CHIPS PER HAND</span>
+              <div className="race-stepper">
+                <button type="button" aria-label="Decrease chips per hand" disabled={stake <= MIN_BET} onClick={() => setStake(Math.max(MIN_BET, stake - 5))}>−</button>
+                <input type="range" aria-label="Chips per hand" min={MIN_BET} max={maxStake} value={stake} disabled={maxStake <= MIN_BET} onChange={event => setStake(event.currentTarget.valueAsNumber)} />
+                <span className="race-stepper__amount" aria-hidden="true">{number(stake)}</span>
+                <button type="button" aria-label="Increase chips per hand" disabled={stake >= maxStake} onClick={() => setStake(Math.min(maxStake, stake + 5))}>+</button>
+              </div>
+            </div>
+            <div className="race-ticket__actions">
+              <button type="button" className="race-action" disabled={!picks.length || total > chips} onClick={() => submitTurn(picks)}>Lock bet</button>
+              <button type="button" className="race-action race-action--secondary" onClick={() => submitTurn([])}>Pass this stage</button>
+            </div>
+          </section>
+        )}
+        <div className="race-status" role="status">{result ? 'Results are in.' : `${seatName(turn)} to act · ${phases[phase]}`}</div>
+        <details className="race-rules">
+          <summary>How to play</summary>
+          <p>Each player starts with 100 play chips. Take turns backing one or more hands or passing. Once both have acted, more shared cards come out. At the finish, the best five-card poker hand wins, using any combination of its two cards and the five shared cards.</p>
+          <p>All bets go into one pot. Players who backed any winning hand split the pot in proportion to the chips they put on winners. If nobody backed a winner, all bets come back. Chips carry to the next race; the match ends if either player has fewer than 10.</p>
+        </details>
       </main>
-
-      {/* Betting Dashboard */}
-      <BettingDashboard
-        playerChips={playerChips}
-        betAmount={betAmount}
-        selectedHands={selectedHands}
-        isReady={isReady}
-        onBetChange={setBetAmount}
-        onConfirmBet={() => {
-          const result = useGameStore.getState().placeBet();
-          if (!result.success) {
-            useGameStore.getState().addToast({
-              type: 'info',
-              message: result.error || 'Failed to place bet'
-            });
-          }
-        }}
-        onReady={handleReady}
-        canReady={canReady()}
-        hasConfirmedBet={useGameStore.getState().hasConfirmedBet}
-        isBettingLocked={useGameStore.getState().isBettingLocked()}
-      />
-
-      {/* Event Toasts */}
-      <EventToast
-        messages={toastMessages}
-        onDismiss={handleDismissToast}
-      />
-
-      {/* Chat Drawer */}
-      <ChatDrawer
-        messages={chatMessages}
-        onSendMessage={handleSendMessage}
-        onSendReaction={handleSendReaction}
-      />
     </div>
   );
 }

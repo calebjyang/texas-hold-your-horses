@@ -1,0 +1,130 @@
+import type { Card, Rank, Suit } from '../types/game';
+
+export const phases = ['Out of the Gate', 'In the Running', 'Final Furlong', 'Photo Finish'] as const;
+export const visibleByPhase = [0, 3, 4, 5];
+export const handLabels = ['Hand 1', 'Hand 2', 'Hand 3', 'Hand 4', 'Dark Horse'];
+export const MIN_BET = 10;
+export const STARTING_STACK = 100;
+const ranks: Exclude<Rank, '?'>[] = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+const suits: Suit[] = ['♣', '♦', '♥', '♠'];
+const categories = ['High Card', 'One Pair', 'Two Pair', 'Three of a Kind', 'Straight', 'Flush', 'Full House', 'Four of a Kind', 'Straight Flush', 'Royal Flush'];
+
+export type Deal = { hands: Card[][]; board: Card[] };
+type Ticket = { seat: number; hand: number; chips: number };
+export type Race = Deal & {
+  raceNumber: number;
+  phase: number;
+  turn: number;
+  balances: number[];
+  tickets: Ticket[];
+  result?: { winners: number[]; scores: number[][]; credits: number[]; pot: number; refunded: boolean };
+};
+
+export function dealRace(random = Math.random): Deal {
+  const deck = suits.flatMap(suit => ranks.map(rank => ({ rank, suit })));
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return { hands: handLabels.map((_, i) => deck.slice(2 * i, 2 * i + 2)), board: deck.slice(10, 15) };
+}
+
+export function compareScores(a: number[], b: number[]) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff) return diff;
+  }
+  return 0;
+}
+
+function scoreFive(cards: Card[]) {
+  const values = cards.map(card => ranks.indexOf(card.rank as Exclude<Rank, '?'>) + 2).sort((a, b) => b - a);
+  const unique = [...new Set(values)];
+  const straight = unique.length === 5
+    ? unique[0] - unique[4] === 4 ? unique[0] : unique.join(',') === '14,5,4,3,2' ? 5 : 0
+    : 0;
+  const flush = cards.every(card => card.suit === cards[0].suit);
+  const groups = unique.map(value => [values.filter(v => v === value).length, value])
+    .sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  const [[count, high], [secondCount, second]] = groups;
+  const remaining = groups.slice(1).map(group => group[1]);
+  if (flush && straight) return straight === 14 ? [9] : [8, straight];
+  if (count === 4) return [7, high, second];
+  if (count === 3 && secondCount === 2) return [6, high, second];
+  if (flush) return [5, ...values];
+  if (straight) return [4, straight];
+  if (count === 3) return [3, high, ...remaining];
+  if (count === 2 && secondCount === 2) return [2, high, ...remaining];
+  if (count === 2) return [1, high, ...remaining];
+  return [0, ...values];
+}
+
+export function bestScore(cards: Card[]) {
+  if (cards.length !== 7) throw new Error('Expected seven cards at the finish');
+  let best: number[] = [];
+  for (let i = 0; i < cards.length; i++) {
+    for (let j = i + 1; j < cards.length; j++) {
+      const candidate = scoreFive(cards.filter((_, k) => k !== i && k !== j));
+      if (compareScores(candidate, best) >= 0) best = candidate;
+    }
+  }
+  return best;
+}
+
+export function scoreName([category, first, second]: number[]) {
+  const rank = (value: number) => ranks[value - 2];
+  const plural = (value: number) => `${rank(value)}s`;
+  const detail = category === 9 ? '' : category === 6 ? `${plural(first)} over ${plural(second)}`
+    : category === 2 ? `${plural(first)} & ${plural(second)}`
+    : [1, 3, 7].includes(category) ? plural(first) : `${rank(first)} high`;
+  return detail ? `${categories[category]} · ${detail}` : categories[category];
+}
+
+export function newRace(deal: Deal, previous?: Race): Race {
+  const carry = previous?.result && previous.balances.every(chips => chips >= MIN_BET);
+  const raceNumber = carry ? previous.raceNumber + 1 : 1;
+  return { ...deal, raceNumber, phase: 0, turn: (raceNumber - 1) % 2,
+    balances: carry ? [...previous.balances] : [STARTING_STACK, STARTING_STACK], tickets: [] };
+}
+
+function settle(race: Race): Race {
+  const scores = race.hands.map(hand => bestScore([...hand, ...race.board]));
+  const best = scores.reduce((a, b) => compareScores(a, b) >= 0 ? a : b);
+  const winners = scores.flatMap((score, index) => compareScores(score, best) === 0 ? [index] : []);
+  const pot = race.tickets.reduce((sum, ticket) => sum + ticket.chips, 0);
+  const backed = [0, 0];
+  const wagered = [0, 0];
+  for (const t of race.tickets) {
+    wagered[t.seat] += t.chips;
+    if (winners.includes(t.hand)) backed[t.seat] += t.chips;
+  }
+  const winningChips = backed[0] + backed[1];
+  let credits = wagered;
+  if (winningChips > 0) {
+    // One pooled pot; distribute by backed chips on all tied winning hands.
+    const numerators = backed.map(amount => amount * pot);
+    credits = numerators.map(value => Math.floor(value / winningChips));
+    const extra = pot - credits[0] - credits[1];
+    const remainder0 = numerators[0] % winningChips;
+    const remainder1 = numerators[1] % winningChips;
+    const extraSeat = remainder0 === remainder1 ? (race.raceNumber - 1) % 2 : remainder0 > remainder1 ? 0 : 1;
+    credits[extraSeat] += extra;
+  }
+  return {
+    ...race, balances: race.balances.map((amount, seat) => amount + credits[seat]),
+    result: { winners, scores, pot, credits, refunded: pot > 0 && winningChips === 0 },
+  };
+}
+
+export function finishTurn(race: Race, expectedRace: number, expectedPhase: number, expectedSeat: number, picks: number[], chips: number): Race {
+  if (race.result || race.raceNumber !== expectedRace || race.phase !== expectedPhase || race.turn !== expectedSeat) return race;
+  if (picks.length && (!Number.isSafeInteger(chips) || chips < MIN_BET || chips * picks.length > race.balances[race.turn]
+    || new Set(picks).size !== picks.length || picks.some(hand => !Number.isInteger(hand) || hand < 0 || hand >= race.hands.length))) return race;
+  const tickets = [...race.tickets, ...picks.map(hand => ({ hand, seat: race.turn, chips }))];
+  const balances = race.balances.map((amount, seat) => seat === race.turn ? amount - picks.length * chips : amount);
+  const firstSeat = (race.raceNumber - 1 + race.phase) % 2;
+  if (race.turn === firstSeat) return { ...race, balances, tickets, turn: 1 - race.turn };
+  const phase = race.phase + 1;
+  const next = { ...race, phase, balances, tickets, turn: (race.raceNumber - 1 + phase) % 2 };
+  return phase === 3 ? settle(next) : next;
+}
