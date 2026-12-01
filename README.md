@@ -15,12 +15,16 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000), or use the URL Vite prints. Run `npm run build` to create the production build in `build/`.
 
-## What works today
+## Local two-player playtest
 
-- A browser-only table with sample players and four timed stages: **Out of the Gate**, **In the Running**, **Final Furlong**, and **Photo Finish**.
-- Hand selection and play-chip bets, with betting locked at Photo Finish.
-- An animated community-card board and a local chat and reactions UI.
+This branch is a same-screen, pass-and-play table with no account, network, or real money. If you received the offline bundle, unzip it and open **Play Texas Hold Your Horses.html** directly in Chrome. Otherwise use the dev server above or run `npm run build:offline` and open the HTML file in `build/`.
 
-The prototype does not support real multiplayer rooms, synchronized play, or networked chat. Full poker hand evaluation, the Dark Horse reveal, payouts, and skipping the first bet are unfinished. See the [game design notes](src/guidelines/GAME_DESIGN.md) for the intended rules.
+1. Pick who is Player 1. Both players start with 100 play chips.
+2. On your turn, pick one or more hands and lock a bet (minimum 10 chips per hand), or pass. Both act before each new board reveal; the opening seat alternates.
+3. After the turn betting, the river and Dark Horse reveal. The best five-card poker hand wins, and matching best hands tie.
+4. All wagers form one pot. Players share it in proportion to their stakes on any winning hand. Whole-chip rounding uses largest remainder (the opening seat gets the odd chip in a dead tie). If nobody backed a winner, all wagers are returned.
+5. Deal another race with the same stacks. A match ends when someone has fewer than 10 chips, and starting a new match resets both stacks. Refreshing the page also resets the match.
 
-Built with React, TypeScript, Vite, and Zustand.
+The shared pot and no-winner refund are local playtest rules; online rooms, timers, and chat are out of scope. See [the original design notes](src/guidelines/GAME_DESIGN.md) for the earlier networked concept.
+
+Run `npm test` with Node 22.18+ for the local game logic tests.
