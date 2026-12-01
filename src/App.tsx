@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Card } from './types/game';
 import { dealRace, finishTurn, handLabels, MIN_BET, newRace, phases, scoreName, visibleByPhase } from './utils/localRace';
+import { DARK_HORSE, finishBeats, finishCue, PAID_BEAT, visibleLeaders } from './utils/photoFinish';
+import { photoFinishDemo } from './utils/photoFinishDemo';
 import './racetrack.css';
 
 const suitNames = { '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs', '♠': 'spades' };
@@ -27,13 +29,43 @@ function RaceCard({ card, hidden = false }: { card?: Card; hidden?: boolean }) {
   );
 }
 
+function RevealCard({ card, shown }: { card: Card; shown: boolean }) {
+  if (!shown) return <RaceCard hidden />;
+  return (
+    <span className="race-flip">
+      <span className="race-flip__inner">
+        <span className="race-flip__front"><RaceCard card={card} /></span>
+        <span className="race-flip__back" aria-hidden="true"><RaceCard hidden /></span>
+      </span>
+    </span>
+  );
+}
+
+function initialRace() {
+  return import.meta.env.DEV && new URLSearchParams(window.location.search).has('photo-finish-demo')
+    ? photoFinishDemo() : newRace(dealRace());
+}
+
 export default function App() {
-  const [race, setRace] = useState(() => newRace(dealRace()));
+  const [race, setRace] = useState(initialRace);
   const [picks, setPicks] = useState<number[]>([]);
   const [stake, setStake] = useState(MIN_BET);
+  const [finishBeat, setFinishBeat] = useState(0);
+  const skipRequested = useRef(false);
+  const skipControl = useRef<HTMLButtonElement>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   const { phase, turn, balances, tickets, result } = race;
-  const visible = visibleByPhase[phase];
+  const revealing = Boolean(result && finishBeat < PAID_BEAT);
+  const riverShown = Boolean(result && finishBeat >= 1);
+  const official = Boolean(result && finishBeat >= 5);
+  const paid = Boolean(result && !revealing);
+  const visible = result && !riverShown ? 4 : visibleByPhase[phase];
+  const leaders = result ? visibleLeaders(result) : [];
+  const call = official && result
+    ? `${result.winners.map(index => handLabels[index]).join(' · ')}${result.winners.length === 1 ? ' wins!' : ' tie!'}`
+    : '';
+  const upset = official && result?.winners.length === 1 && result.winners[0] === DARK_HORSE;
   const chips = balances[turn];
   const total = stake * picks.length;
   const pot = tickets.reduce((sum, ticket) => sum + ticket.chips, 0);
@@ -42,8 +74,52 @@ export default function App() {
   const maxStake = Math.max(MIN_BET, Math.floor(chips / Math.max(1, picks.length)));
   const hasPlayed = useRef(false);
   useEffect(() => {
-    if (hasPlayed.current) stageHeading.current?.focus();
+    if (!hasPlayed.current || !stageHeading.current) return;
+    if (phase === 3 && window.matchMedia('(max-width: 710px)').matches) {
+      stageHeading.current.focus({ preventScroll: true });
+      stageHeading.current.closest('section')?.scrollIntoView({ block: 'start' });
+    } else {
+      stageHeading.current.focus();
+    }
   }, [phase, race.raceNumber]);
+
+  useEffect(() => {
+    if (!result || !revealing) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const skipIfReduced = () => {
+      if (motion.matches) {
+        if (document.activeElement === skipControl.current) skipRequested.current = true;
+        setFinishBeat(PAID_BEAT);
+      }
+    };
+    if (motion.matches) {
+      skipIfReduced();
+      return;
+    }
+    const timers = finishBeats.slice(1).map(({ at }, index) =>
+      window.setTimeout(() => {
+        if (index + 1 === PAID_BEAT && document.activeElement === skipControl.current) skipRequested.current = true;
+        setFinishBeat(index + 1);
+      }, at),
+    );
+    motion.addEventListener('change', skipIfReduced);
+    return () => {
+      timers.forEach(timer => window.clearTimeout(timer));
+      motion.removeEventListener('change', skipIfReduced);
+    };
+  }, [result, revealing]);
+
+  useEffect(() => {
+    if (paid && skipRequested.current) {
+      skipRequested.current = false;
+      resultHeading.current?.focus();
+    }
+  }, [paid]);
+
+  function skipReveal() {
+    skipRequested.current = true;
+    setFinishBeat(PAID_BEAT);
+  }
 
   function togglePick(hand: number) {
     const next = picks.includes(hand) ? picks.filter(index => index !== hand) : [...picks, hand];
@@ -60,6 +136,7 @@ export default function App() {
 
   function nextRace() {
     const deal = dealRace();
+    setFinishBeat(0);
     setRace(current => current.result ? newRace(deal, current) : current);
   }
 
@@ -92,11 +169,11 @@ export default function App() {
             <div className="race-board__info">
               <span className="race-label">THE COMMUNITY BOARD</span>
               <h2 id="race-board-title" tabIndex={-1} ref={stageHeading}>{phases[phase]}</h2>
-              <p>{['The flop is up next.', 'Three cards on the board.', 'Four cards on the board.', 'The river and the Dark Horse are revealed.'][phase]}</p>
+              <p>{['The flop is up next.', 'Three cards on the board.', 'Four cards on the board.', 'Betting is closed.'][phase]}</p>
             </div>
             <div className="race-board__cards" aria-label={`${visible} of 5 community cards dealt`}>
               {race.board.map((card, index) => (
-                <span key={`${race.raceNumber}-${index}`} className={index < visible ? 'race-dealt' : undefined}>
+                <span key={`${race.raceNumber}-${index}`} className={index < visible ? (index === 4 ? 'race-river' : 'race-dealt') : undefined}>
                   <RaceCard card={index < visible ? card : undefined} />
                 </span>
               ))}
@@ -108,54 +185,68 @@ export default function App() {
           </div>
         </section>
 
+        <div className="race-broadcast" hidden={!result}>
+          <div>
+            <span className="race-label">TRACKSIDE CALL</span>
+            <p role="status" aria-atomic="true">{result ? finishCue(finishBeat, result, leaders, call) : ''}</p>
+          </div>
+          {revealing && <button type="button" ref={skipControl} className="race-action race-action--secondary" onClick={skipReveal}>Skip reveal</button>}
+          {paid && <button type="button" className="race-action race-action--secondary race-broadcast__payouts" onClick={() => resultHeading.current?.focus()}>See payouts</button>}
+        </div>
+
         <section className="race-seats" aria-label="Player chip counts">
           {balances.map((balance, seat) => (
             <div key={seat} data-active={!result && turn === seat}>
               <strong>{seatName(seat)}</strong>
-              <span>{number(balance)} chips</span>
+              <span>{number(balance - (revealing && result ? result.credits[seat] : 0))} chips</span>
               {!result && turn === seat && <small>YOUR TURN</small>}
             </div>
           ))}
         </section>
 
-        <section className="race-field" aria-labelledby="race-field-title">
-          <div className="race-section-title"><h2 id="race-field-title">The field</h2><span className="race-label">{result ? 'FINAL RANKINGS' : 'PICK ONE OR MORE HANDS'}</span></div>
+        <section className={`race-field${result ? ' race-field--photo' : ''}`} aria-labelledby="race-field-title">
+          <div className="race-section-title"><h2 id="race-field-title">The field</h2><span className="race-label">{official ? 'FINAL RANKINGS' : result ? 'BETTING CLOSED' : 'PICK ONE OR MORE HANDS'}</span></div>
           <div className="race-field__grid">
             {race.hands.map((cards, index) => {
               const picked = picks.includes(index);
-              const dark = index === 4;
-              const winner = result?.winners.includes(index);
+              const dark = index === DARK_HORSE;
+              const winner = official && result?.winners.includes(index);
+              const leader = Boolean(result && !official && finishBeat >= 2 && leaders.includes(index));
+              const onDeck = dark && revealing && finishBeat >= 2 && !official;
+              const ranked = result && (official || (!dark && finishBeat >= 2));
               const backed = tickets.filter(ticket => ticket.hand === index).reduce((sum, ticket) => sum + ticket.chips, 0);
               const content = <>
-                <span className="race-entry__top"><strong>{handLabels[index]}</strong><span className="race-entry__state">{result ? winner ? 'WINNER' : 'FINISHED' : picked ? 'PICKED' : dark ? 'MYSTERY' : ''}</span></span>
-                <span className={`race-entry__cards${dark && result ? ' race-dealt' : ''}`}>{cards.map((card, position) => <RaceCard key={position} card={dark && !result ? undefined : card} hidden={dark && !result} />)}</span>
-                <span className="race-entry__pot">{result ? scoreName(result.scores[index]) : `${number(backed)} chips backed`}</span>
+                <span className="race-entry__top"><strong>{handLabels[index]}</strong><span className="race-entry__state">{official ? winner ? 'WINNER' : 'FINISHED' : leader ? leaders.length > 1 ? 'TIED' : 'LEADS' : picked ? 'PICKED' : dark ? 'MYSTERY' : ''}</span></span>
+                <span className="race-entry__cards">{cards.map((card, position) => dark
+                  ? <RevealCard key={position} card={card} shown={Boolean(result && finishBeat >= 3 + position)} />
+                  : <RaceCard key={position} card={card} />)}</span>
+                <span className="race-entry__pot">{ranked ? scoreName(result.scores[index]) : `${number(backed)} chips backed`}</span>
               </>;
-              const cls = `race-entry${dark ? ' race-entry--dark' : ''}${winner ? ' race-entry--winner' : ''}`;
+              const cls = `race-entry${dark ? ' race-entry--dark' : ''}${winner ? ' race-entry--winner race-entry--called' : ''}${leader ? ' race-entry--leader' : ''}${onDeck ? ' race-entry--on-deck' : ''}`;
               return result ? <article key={index} className={cls}>{content}</article>
                 : <button key={index} type="button" className={cls} disabled={chips < MIN_BET} aria-pressed={picked} onClick={() => togglePick(index)}>{content}</button>;
             })}
           </div>
         </section>
 
-        {result ? (
-          <section className="race-finish" aria-labelledby="race-finish-title">
+        {result && official ? (
+          <section className="race-finish race-finish--called" aria-labelledby="race-finish-title">
             <div className="race-finish__heading">
-              <div><span className="race-label">OFFICIAL RESULT</span>
-                <h2 id="race-finish-title">{result.winners.map(index => handLabels[index]).join(' · ')}{result.winners.length === 1 ? ' wins!' : ' tie!'}</h2>
-                <p>{!result.pot ? 'No bets this race.' : result.refunded ? 'Nobody backed a winner. All bets were returned.' : `${number(result.pot)} chips paid out to the players who backed the winner${result.winners.length > 1 ? 's' : ''}.`}</p>
+              <div><span className="race-label">{upset ? 'DARK HORSE UPSET · OFFICIAL RESULT' : 'OFFICIAL RESULT'}</span>
+                <h2 id="race-finish-title" ref={resultHeading} tabIndex={-1}>{call}</h2>
+                <p>{!paid ? 'Posting the payouts…' : !result.pot ? 'No bets this race.' : result.refunded ? 'Nobody backed a winner. All bets were returned.' : `${number(result.pot)} chips paid out to the players who backed the winner${result.winners.length > 1 ? 's' : ''}.`}</p>
               </div>
-              <button type="button" className="race-action" onClick={nextRace}>{matchOver ? 'Start new match' : 'Deal next race'}</button>
+              {paid && <button type="button" className="race-action" onClick={nextRace}>{matchOver ? 'Start new match' : 'Deal next race'}</button>}
             </div>
-            <div className="race-payouts">
+            {paid && <div className="race-payouts race-payouts--posted">
               {balances.map((balance, seat) => {
                 const net = result.credits[seat] - tickets.filter(ticket => ticket.seat === seat).reduce((sum, ticket) => sum + ticket.chips, 0);
                 return <div key={seat}><strong>{seatName(seat)}</strong><span>{number(result.credits[seat])} {result.refunded ? 'returned' : 'paid'} · {net > 0 ? '+' : ''}{number(net)} net · {number(balance)} total</span></div>;
               })}
-            </div>
-            {matchOver && <p className="race-match">Match over: {seatName(balances[0] > balances[1] ? 0 : 1)} wins. A new match resets both stacks.</p>}
+            </div>}
+            {paid && matchOver && <p className="race-match">Match over: {seatName(balances[0] > balances[1] ? 0 : 1)} wins. A new match resets both stacks.</p>}
           </section>
-        ) : (
+        ) : !result && (
           <section className="race-ticket" aria-label="Betting ticket">
             <div className="race-ticket__summary">
               <span className="race-label">RACE {race.raceNumber} · {seatName(turn).toUpperCase()}’S TICKET</span>
@@ -177,7 +268,7 @@ export default function App() {
             </div>
           </section>
         )}
-        <div className="race-status" role="status">{result ? 'Results are in.' : `${seatName(turn)} to act · ${phases[phase]}`}</div>
+        {!result && <div className="race-status" role="status">{seatName(turn)} to act · {phases[phase]}</div>}
         <details className="race-rules">
           <summary>How to play</summary>
           <p>Each player starts with 100 play chips. Take turns backing one or more hands or passing. Once both have acted, more shared cards come out. At the finish, the best five-card poker hand wins, using any combination of its two cards and the five shared cards.</p>
