@@ -28,6 +28,6 @@ export function finishCue(beat: number, result: NonNullable<Race['result']>, lea
       : `${leaders.length} visible hands tied at ${score}. The Dark Horse is still hidden.`;
   }
   if (beat === 5) return call;
-  if (beat === PAID_BEAT) return `${call} ${!result.pot ? 'No bets this race.' : result.refunded ? 'Bets returned.' : 'Payouts posted.'}`;
+  if (beat === PAID_BEAT) return `${call} ${!result.pot ? 'No bets this race.' : !result.credits.some(credit => credit > 0) ? 'Nobody backed a winner. No chips paid out.' : 'Payouts posted.'}`;
   return finishBeats[beat].cue;
 }

@@ -9,20 +9,21 @@ test('the playtest fixture moves from a visible flush to Dark Horse quads', () =
   assert.equal(race.phase, 2);
   const dealt = [...race.board, ...race.hands.flat()];
   assert.equal(new Set(dealt.map(card => card.rank + card.suit)).size, 15);
-  for (let i = 0; i < 2; i++) race = finishTurn(race, race.raceNumber, race.phase, race.turn, [], 10);
+  assert.deepEqual(race.balances, [90, 90, 100]);
+  for (let i = 0; i < 3; i++) race = finishTurn(race, race.raceNumber, race.phase, race.turn, [], 10);
   const result = race.result;
   const leaders = visibleLeaders(result);
   assert.deepEqual(leaders, [0]);
   assert.match(finishCue(2, result, leaders, ''), /^Hand 1 leads with Flush/);
   assert.deepEqual(result.winners, [DARK_HORSE]);
   assert.equal(result.scores[DARK_HORSE][0], 7);
-  assert.deepEqual(result.credits, [0, 20]);
+  assert.deepEqual(result.credits, [0, 70, 0]);
 });
 
 test('provisional call preserves visible ties and does not announce a hidden winner', () => {
   const result = {
     scores: [[1, 14, 13], [1, 14, 13], [1, 14, 12], [0, 14], [7, 2, 3]],
-    winners: [DARK_HORSE], credits: [0, 20], pot: 20, refunded: false,
+    winners: [DARK_HORSE], credits: [0, 70, 0], pot: 20,
   };
   const leaders = visibleLeaders(result);
   assert.deepEqual(leaders, [0, 1]);
@@ -32,5 +33,7 @@ test('provisional call preserves visible ties and does not announce a hidden win
   }
   assert.equal(finishCue(5, result, leaders, 'Dark Horse wins!'), 'Dark Horse wins!');
   assert.match(finishCue(PAID_BEAT, result, leaders, 'Dark Horse wins!'), /Payouts posted/);
+  assert.match(finishCue(PAID_BEAT, { ...result, credits: [0, 0, 0] }, leaders, 'Dark Horse wins!'), /No chips paid out/);
+  assert.match(finishCue(PAID_BEAT, { ...result, pot: 0, credits: [0, 0, 0] }, leaders, 'Dark Horse wins!'), /No bets this race/);
   assert.ok(finishBeats.every(({ at }, i) => !i || at > finishBeats[i - 1].at));
 });

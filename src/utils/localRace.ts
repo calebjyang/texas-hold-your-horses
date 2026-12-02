@@ -5,19 +5,21 @@ export const visibleByPhase = [0, 3, 4, 5];
 export const handLabels = ['Hand 1', 'Hand 2', 'Hand 3', 'Hand 4', 'Dark Horse'];
 export const MIN_BET = 10;
 export const STARTING_STACK = 100;
+export const PLAYER_COUNT = 3;
+export const profitMultipliers = [2, 1, 0.5] as const;
 const ranks: Exclude<Rank, '?'>[] = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 const suits: Suit[] = ['♣', '♦', '♥', '♠'];
 const categories = ['High Card', 'One Pair', 'Two Pair', 'Three of a Kind', 'Straight', 'Flush', 'Full House', 'Four of a Kind', 'Straight Flush', 'Royal Flush'];
 
 export type Deal = { hands: Card[][]; board: Card[] };
-type Ticket = { seat: number; hand: number; chips: number };
+type Ticket = { seat: number; hand: number; chips: number; phase: number };
 export type Race = Deal & {
   raceNumber: number;
   phase: number;
   turn: number;
   balances: number[];
   tickets: Ticket[];
-  result?: { winners: number[]; scores: number[][]; credits: number[]; pot: number; refunded: boolean };
+  result?: { winners: number[]; scores: number[][]; credits: number[]; pot: number };
 };
 
 export function dealRace(random = Math.random): Deal {
@@ -83,8 +85,8 @@ export function scoreName([category, first, second]: number[]) {
 export function newRace(deal: Deal, previous?: Race): Race {
   const carry = previous?.result && previous.balances.every(chips => chips >= MIN_BET);
   const raceNumber = carry ? previous.raceNumber + 1 : 1;
-  return { ...deal, raceNumber, phase: 0, turn: (raceNumber - 1) % 2,
-    balances: carry ? [...previous.balances] : [STARTING_STACK, STARTING_STACK], tickets: [] };
+  return { ...deal, raceNumber, phase: 0, turn: 0,
+    balances: carry ? [...previous.balances] : Array(PLAYER_COUNT).fill(STARTING_STACK), tickets: [] };
 }
 
 function settle(race: Race): Race {
@@ -92,27 +94,17 @@ function settle(race: Race): Race {
   const best = scores.reduce((a, b) => compareScores(a, b) >= 0 ? a : b);
   const winners = scores.flatMap((score, index) => compareScores(score, best) === 0 ? [index] : []);
   const pot = race.tickets.reduce((sum, ticket) => sum + ticket.chips, 0);
-  const backed = [0, 0];
-  const wagered = [0, 0];
+  const credits = race.balances.map(() => 0);
   for (const t of race.tickets) {
-    wagered[t.seat] += t.chips;
-    if (winners.includes(t.hand)) backed[t.seat] += t.chips;
-  }
-  const winningChips = backed[0] + backed[1];
-  let credits = wagered;
-  if (winningChips > 0) {
-    // One pooled pot; distribute by backed chips on all tied winning hands.
-    const numerators = backed.map(amount => amount * pot);
-    credits = numerators.map(value => Math.floor(value / winningChips));
-    const extra = pot - credits[0] - credits[1];
-    const remainder0 = numerators[0] % winningChips;
-    const remainder1 = numerators[1] % winningChips;
-    const extraSeat = remainder0 === remainder1 ? (race.raceNumber - 1) % 2 : remainder0 > remainder1 ? 0 : 1;
-    credits[extraSeat] += extra;
+    if (winners.includes(t.hand)) {
+      // Only profit is scaled by the betting stage; the winning stake is returned in full.
+      const profit = (t.hand === 4 ? 3 : 1) * profitMultipliers[t.phase];
+      credits[t.seat] += t.chips * (1 + profit);
+    }
   }
   return {
     ...race, balances: race.balances.map((amount, seat) => amount + credits[seat]),
-    result: { winners, scores, pot, credits, refunded: pot > 0 && winningChips === 0 },
+    result: { winners, scores, pot, credits },
   };
 }
 
@@ -120,11 +112,10 @@ export function finishTurn(race: Race, expectedRace: number, expectedPhase: numb
   if (race.result || race.raceNumber !== expectedRace || race.phase !== expectedPhase || race.turn !== expectedSeat) return race;
   if (picks.length && (!Number.isSafeInteger(chips) || chips < MIN_BET || chips * picks.length > race.balances[race.turn]
     || new Set(picks).size !== picks.length || picks.some(hand => !Number.isInteger(hand) || hand < 0 || hand >= race.hands.length))) return race;
-  const tickets = [...race.tickets, ...picks.map(hand => ({ hand, seat: race.turn, chips }))];
+  const tickets = [...race.tickets, ...picks.map(hand => ({ hand, seat: race.turn, chips, phase: race.phase }))];
   const balances = race.balances.map((amount, seat) => seat === race.turn ? amount - picks.length * chips : amount);
-  const firstSeat = (race.raceNumber - 1 + race.phase) % 2;
-  if (race.turn === firstSeat) return { ...race, balances, tickets, turn: 1 - race.turn };
+  if (race.turn < race.balances.length - 1) return { ...race, balances, tickets, turn: race.turn + 1 };
   const phase = race.phase + 1;
-  const next = { ...race, phase, balances, tickets, turn: (race.raceNumber - 1 + phase) % 2 };
+  const next = { ...race, phase, balances, tickets, turn: 0 };
   return phase === 3 ? settle(next) : next;
 }
