@@ -28,3 +28,7 @@ This branch is a same-screen, pass-and-play table with no account, network, or r
 The shared pot and no-winner refund are local playtest rules; online rooms, timers, and chat are out of scope. See [the original design notes](src/guidelines/GAME_DESIGN.md) for the earlier networked concept.
 
 Run `npm test` with Node 22.18+ for the local game logic tests.
+
+### Preview a dramatic Photo Finish
+
+With `npm run dev` running, open [the Photo Finish demo](http://localhost:3000/?photo-finish-demo). It starts at Final Furlong with two play-chip bets already in the pot. Pass twice to watch a visible flush take the lead before the Dark Horse turns over quads. This fixed deal is available only in development; subsequent races use the normal shuffled deck. Use **Skip reveal** to jump to the payouts. The sequence also skips automatically when your system is set to reduce motion.

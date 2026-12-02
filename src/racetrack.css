@@ -56,7 +56,7 @@
 .race-section-title .race-label { color: var(--muted); text-align: right; }
 .race-field__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(5px, 1vw, 12px); }
 .race-entry { display: grid; justify-items: start; width: 100%; min-width: 0; gap: 6px; padding: clamp(6px, 1.15vw, 12px); background: #faf1e0; border: 1px solid #bdae90; color: var(--ink); text-align: left; cursor: pointer; }
-.race-entry:hover:not(:disabled), .race-entry[aria-pressed="true"] { background: #e2ead8; border-color: #395442; }
+button.race-entry:hover:not(:disabled), .race-entry[aria-pressed="true"] { background: #e2ead8; border-color: #395442; }
 .race-entry[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #395442; }
 .race-entry:disabled { cursor: default; }
 .race-entry--dark { background: #ede0c3; border-color: #997245; }
@@ -120,3 +120,51 @@
 .race-rules summary { cursor: pointer; font-weight: 700; width: fit-content; }
 .race-rules p { margin: 5px 0; max-width: 74ch; }
 .race-board h2:focus { outline-offset: 4px; }
+
+/* Photo Finish: deal, provisional lead, two flips, official result, then payouts. */
+.race-broadcast:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px solid #a68053;
+  border-left: 4px solid #a68053;
+  background: #efe3cb;
+}
+.race-broadcast .race-label { color: #704a30; }
+.race-broadcast p { font: 700 clamp(14px, 2vw, 19px)/1.2 Georgia, serif; margin-top: 3px; }
+.race-broadcast button { font-size: 12px; padding-inline: 9px; }
+.race-broadcast__payouts { display: none; }
+@media (max-width: 710px) { .race-broadcast__payouts { display: inline-block; } }
+.race-entry--leader { box-shadow: inset 0 0 0 1px #395442; border-color: #395442; background: #e2ead8; }
+.race-entry--on-deck { box-shadow: inset 0 0 0 1px #a68053; background: #efdfbd; }
+.race-entry--called { animation: race-call 650ms ease-out both; }
+.race-river { animation: race-river-land 670ms cubic-bezier(.21,.71,.31,1) both; }
+.race-flip { display: inline-grid; perspective: 420px; }
+.race-flip__inner { display: grid; transform-style: preserve-3d; animation: race-card-turn 840ms cubic-bezier(.54,.05,.24,1) both; }
+.race-flip__front, .race-flip__back { grid-area: 1 / 1; backface-visibility: hidden; }
+.race-flip__back { transform: rotateY(180deg); }
+.race-finish--called, .race-payouts--posted { animation: race-deal 430ms ease-out both; }
+@keyframes race-card-turn { from { transform: rotateY(-180deg); } to { transform: rotateY(0deg); } }
+@keyframes race-river-land {
+  from { opacity: 0; transform: translate(10px, -12px) rotate(7deg); }
+  72% { opacity: 1; transform: translate(0, 2px) rotate(-1deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes race-call {
+  from { box-shadow: inset 0 0 0 0 #795337; background: #f8eac7; }
+  40% { box-shadow: inset 0 0 0 3px #a68053; }
+  to { box-shadow: inset 0 0 0 0 transparent; }
+}
+@media (max-width: 530px) {
+  .race-field--photo .race-entry { gap: 3px; padding: 6px 8px; }
+  .race-field--photo .race-field__grid { gap: 5px; }
+  .race-field--photo .race-entry--dark { grid-row: 1; }
+  .race-broadcast:not([hidden]) { min-height: 72px; padding: 7px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .race-entry--called, .race-river, .race-flip__inner, .race-finish--called, .race-payouts--posted { animation: none; }
+}
