@@ -33,6 +33,10 @@ Run `npm test` with Node 22.18+ for the local game logic tests.
 
 With `npm run dev` running, open [the Photo Finish demo](http://localhost:3000/?photo-finish-demo). It starts at Final Furlong with two play-chip bets already in the pot. Pass once for each of the three players to watch a visible flush take the lead before the Dark Horse turns over quads. This fixed deal is available only in development; subsequent races use the normal shuffled deck. Use **Skip reveal** to jump to the payouts. The sequence also skips automatically when your system is set to reduce motion.
 
+The Dark Horse's victory hop plays after a **solo** Dark Horse win and never
+delays payouts. Use the Photo Finish demo above to see the hop every time.
+Skip reveal and reduced motion go straight to the static winner stamp.
+
 ## Phone room playtest
 
 Run `npm run room` with Node 22.16+ and open the printed network URL on the big screen. Create a room, connect 2–6 phones to the same Wi-Fi, scan the QR code, and enter a name on each phone. Allow incoming local network connections if prompted. The host starts the deal.

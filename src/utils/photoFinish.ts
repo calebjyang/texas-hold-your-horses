@@ -11,8 +11,13 @@ export const finishBeats = [
   { at: 5420, cue: '' },
 ] as const;
 
+export const WINNER_BEAT = 5;
 export const PAID_BEAT = finishBeats.length - 1;
 export const DARK_HORSE = handLabels.length - 1;
+
+export function isDarkHorseWinner(winners?: readonly number[]) {
+  return winners?.length === 1 && winners[0] === DARK_HORSE;
+}
 
 export function visibleLeaders(result: Pick<NonNullable<Race['result']>, 'scores'>) {
   const visible = result.scores.slice(0, DARK_HORSE);
@@ -27,7 +32,7 @@ export function finishCue(beat: number, result: NonNullable<Race['result']>, lea
       ? `${handLabels[leaders[0]]} leads with ${score}. The Dark Horse is still hidden.`
       : `${leaders.length} visible hands tied at ${score}. The Dark Horse is still hidden.`;
   }
-  if (beat === 5) return call;
+  if (beat === WINNER_BEAT) return call;
   if (beat === PAID_BEAT) return `${call} ${!result.pot ? 'No bets this race.' : !result.credits.some(credit => credit > 0) ? 'Nobody backed a winner. No chips paid out.' : 'Payouts posted.'}`;
   return finishBeats[beat].cue;
 }

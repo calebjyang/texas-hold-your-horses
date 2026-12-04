@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { finishTurn } from '../src/utils/localRace.ts';
-import { DARK_HORSE, finishBeats, finishCue, PAID_BEAT, visibleLeaders } from '../src/utils/photoFinish.ts';
+import { DARK_HORSE, finishBeats, finishCue, isDarkHorseWinner, PAID_BEAT, visibleLeaders, WINNER_BEAT } from '../src/utils/photoFinish.ts';
 import { photoFinishDemo } from '../src/utils/photoFinishDemo.ts';
 
 test('the playtest fixture moves from a visible flush to Dark Horse quads', () => {
@@ -36,4 +36,13 @@ test('provisional call preserves visible ties and does not announce a hidden win
   assert.match(finishCue(PAID_BEAT, { ...result, credits: [0, 0, 0] }, leaders, 'Dark Horse wins!'), /No chips paid out/);
   assert.match(finishCue(PAID_BEAT, { ...result, pot: 0, credits: [0, 0, 0] }, leaders, 'Dark Horse wins!'), /No bets this race/);
   assert.ok(finishBeats.every(({ at }, i) => !i || at > finishBeats[i - 1].at));
+});
+
+test('the victory hop is reserved for a solo Dark Horse win', () => {
+  assert.equal(isDarkHorseWinner([DARK_HORSE]), true);
+  assert.equal(isDarkHorseWinner([0, DARK_HORSE]), false);
+  assert.equal(isDarkHorseWinner([0]), false);
+  assert.equal(isDarkHorseWinner(undefined), false);
+  assert.ok(finishBeats[WINNER_BEAT].at > finishBeats[4].at);
+  assert.ok(finishBeats[WINNER_BEAT].at < finishBeats[PAID_BEAT].at);
 });

@@ -1,9 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Card } from './types/game';
 import { dealRace, finishTurn, handLabels, MIN_BET, newRace, phases, profitMultipliers, scoreName, visibleByPhase } from './utils/localRace';
-import { DARK_HORSE, finishBeats, finishCue, PAID_BEAT, visibleLeaders } from './utils/photoFinish';
+import { DARK_HORSE, finishBeats, finishCue, isDarkHorseWinner, PAID_BEAT, visibleLeaders, WINNER_BEAT } from './utils/photoFinish';
 import { photoFinishDemo } from './utils/photoFinishDemo';
 import './racetrack.css';
+import './victoryHop.css';
+
+function VictoryHop() {
+  return <div className="victory-stamp" aria-hidden="true">
+    <span className="victory-stamp__rosette" />
+    <span className="victory-stamp__rays" />
+    <span className="victory-stamp__pony" />
+  </div>;
+}
 
 const suitNames = { '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs', '♠': 'spades' };
 const number = (value: number) => value.toLocaleString('en-US');
@@ -51,6 +60,7 @@ export default function App() {
   const [picks, setPicks] = useState<number[]>([]);
   const [stake, setStake] = useState(MIN_BET);
   const [finishBeat, setFinishBeat] = useState(0);
+  const [revealSkipped, setRevealSkipped] = useState(false);
   const skipRequested = useRef(false);
   const skipControl = useRef<HTMLButtonElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -58,14 +68,14 @@ export default function App() {
   const { phase, turn, balances, tickets, result } = race;
   const revealing = Boolean(result && finishBeat < PAID_BEAT);
   const riverShown = Boolean(result && finishBeat >= 1);
-  const official = Boolean(result && finishBeat >= 5);
+  const official = Boolean(result && finishBeat >= WINNER_BEAT);
   const paid = Boolean(result && !revealing);
   const visible = result && !riverShown ? 4 : visibleByPhase[phase];
   const leaders = result ? visibleLeaders(result) : [];
   const call = official && result
     ? result.winners.length === handLabels.length ? 'Five-way tie · All stakes returned' : `${result.winners.map(index => handLabels[index]).join(' · ')}${result.winners.length === 1 ? ' wins!' : ' tie!'}`
     : '';
-  const upset = official && result?.winners.length === 1 && result.winners[0] === DARK_HORSE;
+  const upset = official && isDarkHorseWinner(result?.winners);
   const chips = balances[turn];
   const total = stake * picks.length;
   const pot = tickets.reduce((sum, ticket) => sum + ticket.chips, 0);
@@ -90,6 +100,7 @@ export default function App() {
     const skipIfReduced = () => {
       if (motion.matches) {
         if (document.activeElement === skipControl.current) skipRequested.current = true;
+        setRevealSkipped(true);
         setFinishBeat(PAID_BEAT);
       }
     };
@@ -119,6 +130,7 @@ export default function App() {
 
   function skipReveal() {
     skipRequested.current = true;
+    setRevealSkipped(true);
     setFinishBeat(PAID_BEAT);
   }
 
@@ -135,6 +147,7 @@ export default function App() {
 
   function nextRace() {
     const deal = dealRace();
+    setRevealSkipped(false);
     setFinishBeat(0);
     setRace(current => current.result ? newRace(deal, current) : current);
   }
@@ -184,7 +197,9 @@ export default function App() {
           </div>
         </section>
 
-        <div className="race-broadcast" hidden={!result}>
+        <div className="race-broadcast" hidden={!result}
+          data-victory={upset ? (revealSkipped ? 'still' : 'animated') : undefined}>
+          {upset && <VictoryHop />}
           <div>
             <span className="race-label">TRACKSIDE CALL</span>
             <p role="status" aria-atomic="true">{result ? finishCue(finishBeat, result, leaders, call) : ''}</p>
