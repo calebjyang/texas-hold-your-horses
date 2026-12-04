@@ -117,3 +117,21 @@ test('short stacks are ready automatically and all-in seats never hold up a reve
   assert.equal(turn.me.chips,9);
   assert.equal(snapshot(room,seats[0],7600).stage,'river');
 });
+
+test('one seated player can finish a race and carry their stack into the next deal', () => {
+  const room = createRoom();
+  assert.throws(() => act(room, 'start', {round:0}, room.host, 0));
+  const seat = act(room, 'join', {name:'Solo'}, '', 0).token;
+  act(room, 'start', {round:0}, room.host, 0);
+  for (let phase = 0; phase < 3; phase++) {
+    const time = phase * 2600;
+    act(room, 'lock', {round:1, phase, picks:phase ? [] : [0], chips:10}, seat, time);
+    assert.equal(snapshot(room, seat, time).stage, 'totals');
+  }
+  const result = snapshot(room, seat, 15000);
+  assert.equal(result.stage, 'paid');
+  assert.equal(result.finish.standings.length, 1);
+  assert.equal(result.me.chips, 100 + result.me.net);
+  act(room, 'start', {round:1}, room.host, 15100);
+  assert.equal(snapshot(room, seat, 15100).me.chips, result.me.chips);
+});

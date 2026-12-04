@@ -70,7 +70,7 @@ export function act(room, action, data, credential, now = Date.now(), deal = dea
     return { token: seat.token };
   }
   if (action === 'start') {
-    if (credential !== room.host || !['lobby', 'paid'].includes(room.stage) || room.seats.length < 2 || data.round !== room.round) fail('Cannot start this deal.');
+    if (credential !== room.host || !['lobby', 'paid'].includes(room.stage) || room.seats.length === 0 || data.round !== room.round) fail('Cannot start this deal.');
     room.race = newRace(deal(), room.race, room.seats.length);
     room.round++;
     openBetting(room, now);

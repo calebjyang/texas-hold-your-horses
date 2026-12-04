@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { RaceCard, RevealCard, VictoryHop } from './App';
+import { RaceCard, RevealCard } from './App';
 import { bestScore, handLabels, MIN_BET, phases, profitMultipliers, scoreName } from './utils/localRace';
 import { DARK_HORSE, visibleLeaders } from './utils/photoFinish';
 import type { Card } from './types/game';
@@ -93,7 +93,7 @@ function Scoreboard({ view }: { view: View }) {
       const rank = seats.findIndex(player => player.chips === chips) + 1;
       return <li key={seat} className={rank === 1 ? 'chip-leader' : ''}>
         <span className="chip-rank">#{rank}</span>
-        <strong>{name}{rank === 1 && <span className="chip-crown" aria-label="Chip leader" role="img">👑</span>}
+        <strong className="chip-player"><span className="chip-name">{name}</span>{rank === 1 && <span className="chip-crown" aria-label="Chip leader" role="img">👑</span>}
           {view.finish && <RaceNet key={view.round} net={view.finish.standings[seat].net} delay={600 + position * 170}/>}</strong>
         <span className="chip-track" aria-hidden="true"><span style={{width: (top ? chips / top * 100 : 0) + '%'}}/></span>
         <b>{chips.toLocaleString()} <small>chips</small></b>
@@ -180,7 +180,7 @@ export default function Room() {
     </details>}
     <div className="room-table-head">
     <div>
-    <header>{!host && upset && <div data-victory="animated"><VictoryHop /></div>}{!slip && <small>Texas Hold Your Horses</small>}<h1>{slip ? 'Choose one hand' : !code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1></header>
+    <header>{!slip && <small>Texas Hold Your Horses</small>}<h1>{slip ? 'Choose one hand' : !code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1></header>
     {!code && <button disabled={busy} onClick={() => perform('create')}>Create room</button>}
     {code && !slip && <small>Room {code}</small>}
     {view?.stage === 'lobby' && <>
@@ -189,7 +189,7 @@ export default function Room() {
         <label>Your name <input required maxLength={24} value={name} onChange={e => setName(e.target.value)}/></label>
         <button disabled={busy || view.players.length >= 6}>Join table</button></form>}
       <p>{view.players.length}/6 seated{!host && ' · ' + (view.players.join(', ') || 'Waiting for players')}</p>
-      {host && <button disabled={busy || view.players.length < 2} onClick={() => perform('start', {round: view.round})}>Start betting</button>}
+      {host && <button disabled={busy || view.players.length === 0} onClick={() => perform('start', {round: view.round})}>Start betting</button>}
       {view.me && <p>You’re in, {view.me.name}. Waiting for the host.</p>}
     </>}
     {betting && view && <p>{phases[view.phase]} · {view.ready} of {view.players.length} ready · {view.seconds}s left</p>}

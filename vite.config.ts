@@ -52,8 +52,6 @@
     build: {
       target: 'esnext',
       outDir: 'build',
-      // Keep the victory strip inside the CSS for the single-file offline export.
-      assetsInlineLimit: (file) => path.basename(file) === 'dark-horse-hop.webp' ? true : undefined,
     },
     server: {
       port: 3000,

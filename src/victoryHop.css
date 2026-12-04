@@ -1,6 +1,4 @@
-/* A one-shot winner's rosette, not a modal. Keep the call and controls in flow. */
 .race-broadcast[data-victory]:not([hidden]) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
   position: relative;
   isolation: isolate;
   color: #fff2cb;
@@ -18,80 +16,5 @@
 .race-broadcast[data-victory] button:hover { background: #fff2cb16; }
 .race-broadcast[data-victory] button:focus-visible { outline-color: #f0cc80; }
 
-.victory-stamp {
-  position: relative;
-  isolation: isolate;
-  pointer-events: none;
-  inline-size: clamp(43px, 9vw, 70px);
-  block-size: 42px;
-  display: grid;
-  place-items: center;
-}
-.victory-stamp > span { grid-area: 1 / 1; }
-.victory-stamp__rosette {
-  width: 85%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2px solid #eac476;
-  background: radial-gradient(circle, #f6e1aa 44%, #dba958 68%, #6e4e2b 70%);
-  box-shadow: 0 0 0 2px #714d2b, 0 0 14px #e7aa5255;
-}
-.victory-stamp__pony {
-  width: 100%;
-  aspect-ratio: 12 / 13;
-  background: url('./assets/dark-horse-hop.webp') 0 center / 600% 100% no-repeat;
-  transform: translateY(-7px);
-  filter: drop-shadow(0 2px 1px #1d29199e);
-}
-.victory-stamp__rays {
-  width: 130%;
-  aspect-ratio: 1;
-  background: repeating-conic-gradient(from 12deg, #fee29a 0 5deg, transparent 5deg 42deg);
-  mask-image: radial-gradient(circle, transparent 32%, black 44% 56%, transparent 72%);
-  opacity: 0;
-}
-.race-broadcast[data-victory="animated"]::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(100deg, #e2a54154, transparent 72%);
-  animation: victory-glint 980ms ease-out both;
-}
-[data-victory="animated"] .victory-stamp__rosette { animation: victory-medal 980ms ease-out both; }
-[data-victory="animated"] .victory-stamp__rays { animation: victory-rays 950ms 85ms ease-out both; }
-[data-victory="animated"] .victory-stamp__pony {
-  animation: victory-hop 1050ms ease-out both, victory-poses 1050ms step-end both;
-}
-@keyframes victory-hop {
-  0% { transform: translateY(4px) scale(.72); opacity: .65; }
-  12% { transform: translateY(2px) scale(1.04, .9); opacity: 1; }
-  42% { transform: translateY(-24px) scale(1.16) rotate(-8deg); }
-  65% { transform: translateY(-3px) scale(1.04, .91) rotate(3deg); }
-  80% { transform: translateY(-11px) scale(1.03); }
-  100% { transform: translateY(-7px); }
-}
-@keyframes victory-poses {
-  0%, 100% { background-position: 0 center; }
-  10% { background-position: 20% center; }
-  23% { background-position: 40% center; }
-  38% { background-position: 60% center; }
-  52% { background-position: 80% center; }
-  66% { background-position: 100% center; }
-}
-@keyframes victory-glint { from { opacity: 1; } to { opacity: 0; } }
-@keyframes victory-rays {
-  0% { opacity: 0; transform: scale(.61) rotate(-13deg); }
-  24% { opacity: 1; }
-  100% { opacity: 0; transform: scale(1.3) rotate(10deg); }
-}
-@keyframes victory-medal {
-  0% { transform: scale(.77); }
-  31% { transform: scale(1.12); }
-  100% { transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .race-broadcast[data-victory="animated"]::before { display: none; }
-  [data-victory="animated"] .victory-stamp > span { animation: none; }
-}
+.victory-gallop { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:8; }
+@media (prefers-reduced-motion:reduce) { .victory-gallop { display:none; } }

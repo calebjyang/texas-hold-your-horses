@@ -33,14 +33,13 @@ Run `npm test` with Node 22.18+ for the local game logic tests.
 
 With `npm run dev` running, open [the Photo Finish demo](http://localhost:3000/?photo-finish-demo). It starts at Final Furlong with two play-chip bets already in the pot. Pass once for each of the three players to watch a visible flush take the lead before the Dark Horse turns over quads. This fixed deal is available only in development; subsequent races use the normal shuffled deck. Use **Skip reveal** to jump to the payouts. The sequence also skips automatically when your system is set to reduce motion.
 
-The Dark Horse's victory hop plays after a **solo** Dark Horse win and never
-delays payouts. Use the Photo Finish demo above to see the hop every time.
-Skip reveal and reduced motion go straight to the static winner stamp.
+The same full-screen herd gallops across the pass-and-play and room host screens after a **solo** Dark Horse win. Payouts continue during the celebration.
+Skip reveal and reduced motion go straight to the winner announcement.
 
-For a guaranteed win on the room host screen, run `npm run room:demo`. Open the printed address, create a room, and join with two phones on the same Wi-Fi. Back Dark Horse to see its payout, then lock or pass through the three betting phases. Every race on this demo server uses the same four-queens deal. Use `npm run room` for shuffled deals.
+For a guaranteed win on the room host screen, run `npm run room:demo`. Open the printed address, create a room, and join with one or more phones on the same Wi-Fi. Back Dark Horse to see its payout, then lock or pass through the three betting phases. Every race on this demo server uses the same four-queens deal. Use `npm run room` for shuffled deals.
 
 ## Phone room playtest
 
-Run `npm run room` with Node 22.16+ and open the printed network URL on the big screen. Create a room, connect 2–6 phones to the same Wi-Fi, scan the QR code, and enter a name on each phone. Allow incoming local network connections if prompted. The host starts the deal.
+Run `npm run room` with Node 22.16+ and open the printed network URL on the big screen. Create a room, connect 1–6 phones to the same Wi-Fi, scan the QR code, and enter a name on each phone. Allow incoming local network connections if prompted. The host starts the deal.
 
 Each phone can lock a private bet on one hand or pass before the flop, before the turn, and before the river. Each phase closes when all seats are ready or 30 seconds expire. The table reveals cumulative chip totals together, then the next community cards. After the river, the Dark Horse reveals and payouts use the odds from each bet’s placement phase. The host can deal another race with the same stacks, or start a fresh match when a player falls below the 10-chip minimum. Rooms live in memory until the server stops. The original pass-and-play game remains available via `npm run dev` or the offline build.

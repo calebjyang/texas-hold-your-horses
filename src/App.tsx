@@ -5,14 +5,7 @@ import { DARK_HORSE, finishBeats, finishCue, isDarkHorseWinner, PAID_BEAT, visib
 import { photoFinishDemo } from './utils/photoFinishDemo';
 import './racetrack.css';
 import './victoryHop.css';
-
-export function VictoryHop() {
-  return <div className="victory-stamp" aria-hidden="true">
-    <span className="victory-stamp__rosette" />
-    <span className="victory-stamp__rays" />
-    <span className="victory-stamp__pony" />
-  </div>;
-}
+import VictoryGallop from './components/VictoryGallop';
 
 const suitNames = { '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs', '♠': 'spades' };
 const number = (value: number) => value.toLocaleString('en-US');
@@ -154,6 +147,7 @@ export default function App() {
 
   return (
     <div className="race">
+      {upset && !revealSkipped && <VictoryGallop key={race.raceNumber}/>}
       <main className="race-program">
         <header className="race-mast">
           <div className="race-mast__strap">
@@ -198,8 +192,7 @@ export default function App() {
         </section>
 
         <div className="race-broadcast" hidden={!result}
-          data-victory={upset ? (revealSkipped ? 'still' : 'animated') : undefined}>
-          {upset && <VictoryHop />}
+          data-victory={upset ? 'still' : undefined}>
           <div>
             <span className="race-label">TRACKSIDE CALL</span>
             <p role="status" aria-atomic="true">{result ? finishCue(finishBeat, result, leaders, call) : ''}</p>
