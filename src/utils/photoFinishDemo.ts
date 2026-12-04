@@ -1,7 +1,7 @@
 import type { Deal } from './localRace.ts';
 import { finishTurn, newRace } from './localRace.ts';
 
-const upsetDeal: Deal = {
+export const upsetDeal: Deal = {
   board: [
     { rank: 'Q', suit: '♣' }, { rank: 'Q', suit: '♠' }, { rank: '2', suit: '♥' },
     { rank: '7', suit: '♥' }, { rank: 'Q', suit: '♥' },

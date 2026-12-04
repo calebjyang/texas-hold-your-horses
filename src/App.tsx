@@ -6,7 +6,7 @@ import { photoFinishDemo } from './utils/photoFinishDemo';
 import './racetrack.css';
 import './victoryHop.css';
 
-function VictoryHop() {
+export function VictoryHop() {
   return <div className="victory-stamp" aria-hidden="true">
     <span className="victory-stamp__rosette" />
     <span className="victory-stamp__rays" />

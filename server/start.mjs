@@ -4,8 +4,10 @@ import { networkInterfaces } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { createRoom, act, snapshot } from './rooms.mjs';
 
+const demo = process.argv.includes('--dark-horse-demo');
+const demoDeal = demo ? (await import('../src/utils/photoFinishDemo.ts')).upsetDeal : undefined;
 const rooms = new Map();
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || (demo ? 3003 : 3000));
 const addresses = Object.values(networkInterfaces()).flat().filter(a => a.family === 'IPv4' && !a.internal);
 const localURL = addresses.length && 'http://' + addresses[0].address + ':' + port;
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
@@ -37,7 +39,7 @@ const server = http.createServer(async (req, res) => {
         body += chunk;
         if (body.length > 4096) return json(413, {});
       }
-      return json(200, act(room, action, JSON.parse(body), credential));
+      return json(200, act(room, action, JSON.parse(body), credential, Date.now(), demo ? () => demoDeal : undefined));
     }
     if (url.pathname === '/' && !url.search) {
       res.writeHead(302, { Location: '/?host' }).end();

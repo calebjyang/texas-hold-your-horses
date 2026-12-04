@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { RaceCard, RevealCard } from './App';
+import { RaceCard, RevealCard, VictoryHop } from './App';
 import { bestScore, handLabels, MIN_BET, phases, profitMultipliers, scoreName } from './utils/localRace';
 import { DARK_HORSE, visibleLeaders } from './utils/photoFinish';
 import type { Card } from './types/game';
+import VictoryGallop from './components/VictoryGallop';
 import './room.css';
 
 type View = {
@@ -170,6 +171,7 @@ export default function Room() {
   const allHandsTie = view?.finish?.winners.length === handLabels.length;
   const upset = view?.finish?.winners.length === 1 && view.finish.winners[0] === DARK_HORSE;
   return <main className={host && view ? "room room-host" : "room"}>
+    {host && upset && <VictoryGallop key={view?.round}/>}
     {host && view && sessionStorage.getItem(key) && <details className="room-menu">
       <summary>Game menu</summary>
       <button disabled={busy} onClick={() => {
@@ -178,7 +180,7 @@ export default function Room() {
     </details>}
     <div className="room-table-head">
     <div>
-    <header>{!slip && <small>Texas Hold Your Horses</small>}<h1>{slip ? 'Choose one hand' : !code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1></header>
+    <header>{!host && upset && <div data-victory="animated"><VictoryHop /></div>}{!slip && <small>Texas Hold Your Horses</small>}<h1>{slip ? 'Choose one hand' : !code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1></header>
     {!code && <button disabled={busy} onClick={() => perform('create')}>Create room</button>}
     {code && !slip && <small>Room {code}</small>}
     {view?.stage === 'lobby' && <>

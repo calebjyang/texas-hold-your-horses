@@ -52,7 +52,7 @@ export function advance(room, now) {
   }
 }
 
-export function act(room, action, data, credential, now = Date.now()) {
+export function act(room, action, data, credential, now = Date.now(), deal = dealRace) {
   advance(room, now);
   if (action === 'end') {
     if (credential !== room.host) fail('Only the host can end the game.');
@@ -71,7 +71,7 @@ export function act(room, action, data, credential, now = Date.now()) {
   }
   if (action === 'start') {
     if (credential !== room.host || !['lobby', 'paid'].includes(room.stage) || room.seats.length < 2 || data.round !== room.round) fail('Cannot start this deal.');
-    room.race = newRace(dealRace(), room.race, room.seats.length);
+    room.race = newRace(deal(), room.race, room.seats.length);
     room.round++;
     openBetting(room, now);
     return {};

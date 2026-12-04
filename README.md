@@ -37,6 +37,8 @@ The Dark Horse's victory hop plays after a **solo** Dark Horse win and never
 delays payouts. Use the Photo Finish demo above to see the hop every time.
 Skip reveal and reduced motion go straight to the static winner stamp.
 
+For a guaranteed win on the room host screen, run `npm run room:demo`. Open the printed address, create a room, and join with two phones on the same Wi-Fi. Back Dark Horse to see its payout, then lock or pass through the three betting phases. Every race on this demo server uses the same four-queens deal. Use `npm run room` for shuffled deals.
+
 ## Phone room playtest
 
 Run `npm run room` with Node 22.16+ and open the printed network URL on the big screen. Create a room, connect 2–6 phones to the same Wi-Fi, scan the QR code, and enter a name on each phone. Allow incoming local network connections if prompted. The host starts the deal.
