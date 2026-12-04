@@ -14,7 +14,7 @@ export const finishBeats = [
 export const PAID_BEAT = finishBeats.length - 1;
 export const DARK_HORSE = handLabels.length - 1;
 
-export function visibleLeaders(result: NonNullable<Race['result']>) {
+export function visibleLeaders(result: Pick<NonNullable<Race['result']>, 'scores'>) {
   const visible = result.scores.slice(0, DARK_HORSE);
   const best = visible.reduce((a, b) => compareScores(a, b) >= 0 ? a : b);
   return visible.flatMap((score, index) => compareScores(score, best) === 0 ? [index] : []);

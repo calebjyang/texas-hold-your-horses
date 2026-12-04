@@ -17,7 +17,7 @@ function Horseshoe() {
   );
 }
 
-function RaceCard({ card, hidden = false }: { card?: Card; hidden?: boolean }) {
+export function RaceCard({ card, hidden = false }: { card?: Card; hidden?: boolean }) {
   if (hidden) return <span className="race-card race-card--back" role="img" aria-label="Hidden card"><Horseshoe /></span>;
   if (!card) return <span className="race-card race-card--empty" aria-hidden="true">◇</span>;
   const red = card.suit === '♥' || card.suit === '♦';
@@ -29,7 +29,7 @@ function RaceCard({ card, hidden = false }: { card?: Card; hidden?: boolean }) {
   );
 }
 
-function RevealCard({ card, shown }: { card: Card; shown: boolean }) {
+export function RevealCard({ card, shown }: { card?: Card; shown: boolean }) {
   if (!shown) return <RaceCard hidden />;
   return (
     <span className="race-flip">
@@ -63,7 +63,7 @@ export default function App() {
   const visible = result && !riverShown ? 4 : visibleByPhase[phase];
   const leaders = result ? visibleLeaders(result) : [];
   const call = official && result
-    ? `${result.winners.map(index => handLabels[index]).join(' · ')}${result.winners.length === 1 ? ' wins!' : ' tie!'}`
+    ? result.winners.length === handLabels.length ? 'Five-way tie · All stakes returned' : `${result.winners.map(index => handLabels[index]).join(' · ')}${result.winners.length === 1 ? ' wins!' : ' tie!'}`
     : '';
   const upset = official && result?.winners.length === 1 && result.winners[0] === DARK_HORSE;
   const chips = balances[turn];
@@ -72,7 +72,7 @@ export default function App() {
   const matchOver = balances.some(balance => balance < MIN_BET);
   const seatName = (seat: number) => `Player ${seat + 1}`;
   const matchWinners = balances.flatMap((balance, seat) => balance === Math.max(...balances) ? [seatName(seat)] : []);
-  const maxStake = Math.max(MIN_BET, Math.floor(chips / Math.max(1, picks.length)));
+  const maxStake = Math.max(MIN_BET, Math.floor(chips));
   const hasPlayed = useRef(false);
   useEffect(() => {
     if (!hasPlayed.current || !stageHeading.current) return;
@@ -123,9 +123,7 @@ export default function App() {
   }
 
   function togglePick(hand: number) {
-    const next = picks.includes(hand) ? picks.filter(index => index !== hand) : [...picks, hand];
-    setPicks(next);
-    setStake(Math.min(stake, Math.max(MIN_BET, Math.floor(chips / Math.max(1, next.length)))));
+    setPicks(picks.includes(hand) ? [] : [hand]);
   }
 
   function submitTurn(ticket: number[]) {
@@ -206,7 +204,7 @@ export default function App() {
         </section>
 
         <section className={`race-field${result ? ' race-field--photo' : ''}`} aria-labelledby="race-field-title">
-          <div className="race-section-title"><h2 id="race-field-title">The field</h2><span className="race-label">{official ? 'FINAL RANKINGS' : result ? 'BETTING CLOSED' : 'PICK ONE OR MORE HANDS'}</span></div>
+          <div className="race-section-title"><h2 id="race-field-title">The field</h2><span className="race-label">{official ? 'FINAL RANKINGS' : result ? 'BETTING CLOSED' : 'PICK ONE HAND'}</span></div>
           <div className="race-field__grid">
             {race.hands.map((cards, index) => {
               const picked = picks.includes(index);
@@ -217,7 +215,7 @@ export default function App() {
               const ranked = result && (official || (!dark && finishBeat >= 2));
               const backed = tickets.filter(ticket => ticket.hand === index).reduce((sum, ticket) => sum + ticket.chips, 0);
               const content = <>
-                <span className="race-entry__top"><strong>{handLabels[index]}</strong><span className="race-entry__state">{official ? winner ? 'WINNER' : 'FINISHED' : leader ? leaders.length > 1 ? 'TIED' : 'LEADS' : picked ? 'PICKED' : dark ? 'MYSTERY' : ''}</span></span>
+                <span className="race-entry__top"><strong>{handLabels[index]}</strong><span className="race-entry__state">{official ? winner ? result.winners.length === handLabels.length ? 'TIED' : 'WINNER' : 'FINISHED' : leader ? leaders.length > 1 ? 'TIED' : 'LEADS' : picked ? 'PICKED' : dark ? 'MYSTERY' : ''}</span></span>
                 <span className="race-entry__cards">{cards.map((card, position) => dark
                   ? <RevealCard key={position} card={card} shown={Boolean(result && finishBeat >= 3 + position)} />
                   : <RaceCard key={position} card={card} />)}</span>
@@ -235,7 +233,7 @@ export default function App() {
             <div className="race-finish__heading">
               <div><span className="race-label">{upset ? 'DARK HORSE UPSET · OFFICIAL RESULT' : 'OFFICIAL RESULT'}</span>
                 <h2 id="race-finish-title" ref={resultHeading} tabIndex={-1}>{call}</h2>
-                <p>{!paid ? 'Posting the payouts…' : !result.pot ? 'No bets this race.' : !result.credits.some(credit => credit > 0) ? 'Nobody backed a winner. No chips paid out.' : `${number(result.credits.reduce((sum, credit) => sum + credit, 0))} chips paid out, including returned winning stakes.`}</p>
+                <p>{!paid ? 'Posting the payouts…' : !result.pot ? 'No bets this race.' : result.winners.length === handLabels.length ? 'Every player breaks even.' : !result.credits.some(credit => credit > 0) ? 'Nobody backed a winner. No chips paid out.' : `${number(result.credits.reduce((sum, credit) => sum + credit, 0))} chips paid out, including returned winning stakes.`}</p>
               </div>
               {paid && <button type="button" className="race-action" onClick={nextRace}>{matchOver ? 'Start new match' : 'Deal next race'}</button>}
             </div>
@@ -252,7 +250,7 @@ export default function App() {
             <div className="race-ticket__summary">
               <span className="race-label">RACE {race.raceNumber} · {seatName(turn).toUpperCase()}’S TICKET</span>
               <strong>{number(chips)} <small>chips available</small></strong>
-              <p>{chips < MIN_BET ? 'Not enough chips to bet. You can still pass.' : picks.length ? `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'} · ${number(total)} chips total${total > chips ? ' (too many chips)' : ''}` : 'Pick a hand or pass this stage.'}</p>
+              <p>{chips < MIN_BET ? 'Not enough chips to bet. You can still pass.' : picks.length ? `${handLabels[picks[0]]} · ${number(total)} chips total${total > chips ? ' (too many chips)' : ''}` : 'Pick a hand or pass this stage.'}</p>
               <p>Winning profit this stage: {profitMultipliers[phase]}:1 on Hands 1–4 · {3 * profitMultipliers[phase]}:1 on Dark Horse. Stake also returned.</p>
             </div>
             <div className="race-ticket__stake">
@@ -273,8 +271,8 @@ export default function App() {
         {!result && <div className="race-status" role="status">{seatName(turn)} to act · {phases[phase]}</div>}
         <details className="race-rules">
           <summary>How to play</summary>
-          <p>All three players start with 100 play chips. Player 1 acts first at every stage, followed by Player 2 and Player 3, backing one or more hands or passing. Once all three have acted, more shared cards come out. At the finish, the best five-card poker hand wins, using any combination of its two cards and the five shared cards.</p>
-          <p>Each bet keeps the odds from the stage when it was placed. Winning profit on Hands 1–4 is 2:1 pre-flop, 1:1 post-flop, and 0.5:1 post-turn; Dark Horse profit is triple those odds. Your winning stake is also returned: a 10-chip bet returns 30 / 20 / 15 chips on Hands 1–4, or 70 / 40 / 25 on Dark Horse. Half-chip profits are kept without rounding. Each tied winning hand pays in full. Losing bets are lost, even if nobody backed a winner. Chips carry to the next race; the match ends if any player has fewer than 10. The highest chip count wins; equal highest counts tie.</p>
+          <p>All three players start with 100 play chips. Player 1 acts first at every stage, followed by Player 2 and Player 3, backing one hand or passing. Once all three have acted, more shared cards come out. At the finish, the best five-card poker hand wins, using any combination of its two cards and the five shared cards.</p>
+          <p>Each bet keeps the odds from the stage when it was placed. Winning profit on Hands 1–4 is 2:1 pre-flop, 1:1 post-flop, and 0.5:1 post-turn; Dark Horse profit is triple those odds. Your winning stake is also returned: a 10-chip bet returns 30 / 20 / 15 chips on Hands 1–4, or 70 / 40 / 25 on Dark Horse. Half-chip profits are kept without rounding. A five-way tie returns every stake. In a partial tie, each winning hand pays in full. Losing bets are lost, even if nobody backed a winner. Chips carry to the next race; the match ends if any player has fewer than 10. The highest chip count wins; equal highest counts tie.</p>
         </details>
       </main>
     </div>

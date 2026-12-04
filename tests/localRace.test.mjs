@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bestScore, compareScores, dealRace, finishTurn, newRace } from '../src/utils/localRace.ts';
+import { bestScore, compareScores, closeBetting, lockPrediction, revealedHandTotals, dealRace, finishTurn, newRace } from '../src/utils/localRace.ts';
 
 const cards = shorthand => shorthand.split(' ').map(card => ({
   rank: card.slice(0, -1), suit: { s: '♠', h: '♥', c: '♣', d: '♦' }[card.at(-1)],
@@ -62,8 +62,8 @@ test('all hand categories, wheel and exact kicker order', () => {
 test('three actions per stage; pre-flop Dark Horse payout; next race preserves stacks', () => {
   let race = newRace(fixtures);
   assert.deepEqual(race.balances, [100, 100, 100]);
-  race = play(race, [4, 0], 10);
-  assert.deepEqual([race.phase, race.turn, ...race.balances], [0, 1, 80, 100, 100]);
+  race = play(race, [4], 10);
+  assert.deepEqual([race.phase, race.turn, ...race.balances], [0, 1, 90, 100, 100]);
   const duplicate = finishTurn(race, 1, 0, 0, [4], 10);
   assert.equal(duplicate, race);
   race = play(race, [3], 15);
@@ -73,10 +73,10 @@ test('three actions per stage; pre-flop Dark Horse payout; next race preserves s
   race = finish(race);
   assert.deepEqual(race.result.winners, [4]);
   assert.deepEqual(race.result.credits, [70, 0, 0]);
-  assert.deepEqual(race.balances, [150, 85, 100]);
+  assert.deepEqual(race.balances, [160, 85, 100]);
   assert.equal(play(race, [4]), race);
   const next = newRace(dealRace(), race);
-  assert.deepEqual([next.raceNumber, next.phase, next.turn, ...next.balances], [2, 0, 0, 150, 85, 100]);
+  assert.deepEqual([next.raceNumber, next.phase, next.turn, ...next.balances], [2, 0, 0, 160, 85, 100]);
   assert.deepEqual(next.tickets, []);
 });
 
@@ -100,12 +100,22 @@ test('Player 1 starts every betting stage and every race', () => {
   }
 });
 
-test('board plays for everyone; tied winners each pay their full fixed returns', () => {
+test('five-way tie returns all regular and Dark Horse stakes at every stage', () => {
   const boardOnly = { ...fixtures, board: cards('As Ks Qs Js 10s'), hands: ['Ad Ac','Kd Kc','Qd Qc','Jd Jc','8h 10h'].map(cards) };
-  const race = finish(play(play(newRace(boardOnly), [0], 10), [4], 20));
+  let race = newRace(boardOnly);
+  for (let phase = 0; phase < 3; phase++) {
+    race = play(play(play(race, [phase], 11), [4], 20));
+  }
   assert.deepEqual(race.result.winners, [0, 1, 2, 3, 4]);
-  assert.deepEqual(race.result.credits, [30, 140, 0]);
-  assert.deepEqual(race.balances, [120, 220, 100]);
+  assert.deepEqual(race.result.credits, [33, 60, 0]);
+  assert.deepEqual(race.balances, [100, 100, 100]);
+});
+
+test('a partial tie pays normal odds on both winning hands', () => {
+  const deal = {...fixtures, hands: ['8c 10c','Kd Ks','Qd Qs','Jd Jc','8h 10h'].map(cards)};
+  const race = finish(play(play(play(newRace(deal), [0], 10), [4], 20), [2], 10));
+  assert.deepEqual(race.result.winners, [0, 4]);
+  assert.deepEqual(race.balances, [120, 220, 90]);
 });
 
 test('shared backing pays each player independently and ignores losing wagers', () => {
@@ -143,8 +153,8 @@ for (let hand = 0; hand < 5; hand++) {
 }
 
 test('winning bets accumulate across stages without paying for losing picks', () => {
-  let race = play(newRace(fixtures), [4, 0], 10);
-  race = play(race);
+  let race = play(newRace(fixtures), [4], 10);
+  race = play(race, [0], 10);
   race = play(race);
   race = play(race, [4], 15);
   race = play(race);
@@ -153,7 +163,7 @@ test('winning bets accumulate across stages without paying for losing picks', ()
   assert.deepEqual(race.tickets.map(ticket => ticket.phase), [0, 0, 1, 2]);
   race = finish(race);
   assert.deepEqual(race.result.credits, [180, 0, 0]);
-  assert.deepEqual(race.balances, [225, 100, 100]);
+  assert.deepEqual(race.balances, [235, 90, 100]);
 });
 
 test('no payout when no winner is backed, handles all passes and rejects invalid bets', () => {
@@ -175,4 +185,25 @@ test('busted player can still pass; next match resets stacks', () => {
   assert.deepEqual(race.balances, [160, 0, 100]);
   const next = newRace(dealRace(), race);
   assert.deepEqual([next.raceNumber, ...next.balances], [1, 100, 100, 100]);
+});
+
+test('concurrent predictions stay private until everyone locks or the deadline closes betting', () => {
+  let race = newRace(fixtures, undefined, 2);
+  race = lockPrediction(race, 1, 0, 1, [2], 20);
+  assert.deepEqual(race.readySeats, [1]);
+  assert.equal(lockPrediction(race, 1, 0, 1, [3], 10), race);
+  assert.equal(closeBetting(race, 1, 0, 'all-ready'), race);
+  assert.equal(lockPrediction(race, 1, 0, 0, [2, 4], 10), race);
+  race = lockPrediction(race, 1, 0, 0, [2], 10);
+  assert.deepEqual(revealedHandTotals(race), [0, 0, 0, 0, 0]);
+  race = closeBetting(race, 1, 0, 'all-ready');
+  assert.deepEqual(revealedHandTotals(race), [0, 0, 30, 0, 0]);
+  assert.equal(closeBetting(race, 1, 0, 'deadline'), race);
+
+  race = lockPrediction(race, 1, 1, 0, [0], 10);
+  assert.deepEqual(revealedHandTotals(race), [0, 0, 30, 0, 0]);
+  race = closeBetting(race, 1, 1, 'deadline');
+  assert.deepEqual(revealedHandTotals(race), [10, 0, 30, 0, 0]);
+  assert.deepEqual(race.balances, [80, 80]);
+  assert.equal(lockPrediction(race, 1, 1, 1, [4], 10), race);
 });

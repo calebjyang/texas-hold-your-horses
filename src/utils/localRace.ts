@@ -17,6 +17,7 @@ export type Race = Deal & {
   raceNumber: number;
   phase: number;
   turn: number;
+  readySeats: number[];
   balances: number[];
   tickets: Ticket[];
   result?: { winners: number[]; scores: number[][]; credits: number[]; pot: number };
@@ -82,11 +83,11 @@ export function scoreName([category, first, second]: number[]) {
   return detail ? `${categories[category]} · ${detail}` : categories[category];
 }
 
-export function newRace(deal: Deal, previous?: Race): Race {
+export function newRace(deal: Deal, previous?: Race, playerCount = previous?.balances.length ?? PLAYER_COUNT): Race {
   const carry = previous?.result && previous.balances.every(chips => chips >= MIN_BET);
   const raceNumber = carry ? previous.raceNumber + 1 : 1;
-  return { ...deal, raceNumber, phase: 0, turn: 0,
-    balances: carry ? [...previous.balances] : Array(PLAYER_COUNT).fill(STARTING_STACK), tickets: [] };
+  return { ...deal, raceNumber, phase: 0, turn: 0, readySeats: [],
+    balances: carry ? [...previous.balances] : Array(playerCount).fill(STARTING_STACK), tickets: [] };
 }
 
 function settle(race: Race): Race {
@@ -95,8 +96,11 @@ function settle(race: Race): Race {
   const winners = scores.flatMap((score, index) => compareScores(score, best) === 0 ? [index] : []);
   const pot = race.tickets.reduce((sum, ticket) => sum + ticket.chips, 0);
   const credits = race.balances.map(() => 0);
+  const allHandsTie = winners.length === scores.length;
   for (const t of race.tickets) {
-    if (winners.includes(t.hand)) {
+    if (allHandsTie) {
+      credits[t.seat] += t.chips;
+    } else if (winners.includes(t.hand)) {
       // Only profit is scaled by the betting stage; the winning stake is returned in full.
       const profit = (t.hand === 4 ? 3 : 1) * profitMultipliers[t.phase];
       credits[t.seat] += t.chips * (1 + profit);
@@ -108,14 +112,37 @@ function settle(race: Race): Race {
   };
 }
 
+export function lockPrediction(race: Race, expectedRace: number, expectedPhase: number, seat: number, picks: number[], chips: number): Race {
+  if (race.result || race.raceNumber !== expectedRace || race.phase !== expectedPhase) return race;
+  if (!Number.isInteger(seat) || seat < 0 || seat >= race.balances.length || race.readySeats.includes(seat)) return race;
+  if (picks.length && (!Number.isSafeInteger(chips) || chips < MIN_BET || chips * picks.length > race.balances[seat]
+    || picks.length > 1 || picks.some(hand => !Number.isInteger(hand) || hand < 0 || hand >= race.hands.length))) return race;
+
+  const tickets = [...race.tickets, ...picks.map(hand => ({ hand, seat, chips, phase: race.phase }))];
+  const balances = [...race.balances];
+  balances[seat] -= picks.length ? picks.length * chips : 0;
+  return { ...race, balances, tickets, readySeats: [...race.readySeats, seat] };
+}
+
+export function closeBetting(race: Race, expectedRace: number, expectedPhase: number, reason: 'all-ready' | 'deadline'): Race {
+  if (race.result || race.raceNumber !== expectedRace || race.phase !== expectedPhase) return race;
+  if (reason === 'all-ready' && race.readySeats.length !== race.balances.length) return race;
+  const next = { ...race, phase: race.phase + 1, readySeats: [], turn: 0 };
+  return next.phase === 3 ? settle(next) : next;
+}
+
+export function revealedHandTotals(race: Race): number[] {
+  const totals = race.hands.map(() => 0);
+  for (const ticket of race.tickets) {
+    if (ticket.phase < race.phase) totals[ticket.hand] += ticket.chips;
+  }
+  return totals;
+}
+
 export function finishTurn(race: Race, expectedRace: number, expectedPhase: number, expectedSeat: number, picks: number[], chips: number): Race {
-  if (race.result || race.raceNumber !== expectedRace || race.phase !== expectedPhase || race.turn !== expectedSeat) return race;
-  if (picks.length && (!Number.isSafeInteger(chips) || chips < MIN_BET || chips * picks.length > race.balances[race.turn]
-    || new Set(picks).size !== picks.length || picks.some(hand => !Number.isInteger(hand) || hand < 0 || hand >= race.hands.length))) return race;
-  const tickets = [...race.tickets, ...picks.map(hand => ({ hand, seat: race.turn, chips, phase: race.phase }))];
-  const balances = race.balances.map((amount, seat) => seat === race.turn ? amount - picks.length * chips : amount);
-  if (race.turn < race.balances.length - 1) return { ...race, balances, tickets, turn: race.turn + 1 };
-  const phase = race.phase + 1;
-  const next = { ...race, phase, balances, tickets, turn: 0 };
-  return phase === 3 ? settle(next) : next;
+  if (race.turn !== expectedSeat) return race;
+  const locked = lockPrediction(race, expectedRace, expectedPhase, expectedSeat, picks, chips);
+  if (locked === race) return race;
+  if (locked.readySeats.length < locked.balances.length) return { ...locked, turn: expectedSeat + 1 };
+  return closeBetting(locked, expectedRace, expectedPhase, 'all-ready');
 }
