@@ -102,6 +102,101 @@ function Scoreboard({ view }: { view: View }) {
   </aside>;
 }
 
+function RoomBoard({ board, round }: Pick<View, 'board' | 'round'>) {
+  if (board.length === 0) return null;
+  return <div className="room-board" role="group" aria-label="Community cards">
+    {board.map((card, index) => (
+      <span key={round + '-' + index} className={index === 4 ? 'race-river' : 'race-dealt'}
+        style={{ animationDelay: index < 3 ? (index * 150) + 'ms' : undefined }}>
+        <RaceCard card={card}/>
+      </span>
+    ))}
+  </div>;
+}
+
+function RoomPair({ cards, dark }: { cards?: Card[]; dark: boolean }) {
+  return <span className="room-pair">{[0, 1].map(index => dark
+    ? <RevealCard key={index} card={cards?.[index]} shown={Boolean(cards?.[index])}/>
+    : <RaceCard key={index} card={cards?.[index]}/>
+  )}</span>;
+}
+
+function profitOdds(phase: number, handIndex: number) {
+  return profitMultipliers[phase] * (handIndex === DARK_HORSE ? 3 : 1);
+}
+
+type BetSlipProps = {
+  view: View;
+  stack: number;
+  hand: number | null;
+  stake: number;
+  busy: boolean;
+  notice: string;
+  onHand: (hand: number) => void;
+  onStake: (stake: number) => void;
+  onLock: (picks: number[], chips: number) => void;
+};
+
+function RoomBetSlip({ view, stack, hand, stake, busy, notice, onHand, onStake, onLock }: BetSlipProps) {
+  const maxStake = Math.floor(stack);
+  return <main className="room room-bet-slip">
+    <header className="room-bet-header">
+      <div>
+        <div className="room-bet-phase">
+          <span>{phases[view.phase]}</span>
+          <span className="room-bet-ready">{view.ready} of {view.players.length} ready</span>
+          <span className="room-bet-timer">{view.seconds}s left</span>
+        </div>
+        <h1>Choose one hand</h1>
+      </div>
+      {view.board.length > 0 && <div className="room-bet-board">
+        <span aria-hidden="true">Board</span>
+        <RoomBoard board={view.board} round={view.round}/>
+      </div>}
+    </header>
+    <div className="room-bet-body">
+      <fieldset className="room-choices">
+        <legend className="sr-only">Hand choices</legend>
+        {handLabels.map((label, index) => {
+          const dark = index === DARK_HORSE;
+          return <label className="room-choice" data-dark={dark} key={label}>
+            <RoomPair cards={view.hands?.[index]} dark={dark}/>
+            <span className="room-choice-details">
+              <strong>{label}</strong>
+              <small>{profitOdds(view.phase, index)}:1 profit</small>
+              {view.phase > 0 && <small>{view.totals?.[index] ?? 0} backed</small>}
+            </span>
+            <input type="radio" name="backed-hand" checked={hand === index} onChange={() => onHand(index)}/>
+          </label>;
+        })}
+      </fieldset>
+      <section className="room-wager" aria-label="Betting ticket">
+        <div className="room-wager-heading">
+          <label htmlFor="stake">Your stake <strong>{stake.toLocaleString()}</strong></label>
+          <span>{stack.toLocaleString()} chips available</span>
+        </div>
+        <input id="stake" type="range" min={MIN_BET} max={maxStake} step={1} value={stake}
+          disabled={maxStake === MIN_BET} aria-valuetext={stake + ' chips'}
+          onChange={event => onStake(event.currentTarget.valueAsNumber)}/>
+        <div className="room-presets" role="group" aria-label="Stake presets">
+          {[MIN_BET, 25, 50].filter(amount => amount < maxStake).map(amount => (
+            <button type="button" key={amount} aria-pressed={stake === amount} onClick={() => onStake(amount)}>{amount}</button>
+          ))}
+          <button type="button" aria-pressed={stake === maxStake} onClick={() => onStake(maxStake)}>Max</button>
+        </div>
+        <div className="room-lock">
+          <button type="button" disabled={busy || hand === null || stake > stack}
+            onClick={() => { if (hand !== null) onLock([hand], stake); }}>
+            {hand === null ? 'Lock bet' : 'Lock ' + stake.toLocaleString() + ' on ' + handLabels[hand]}
+          </button>
+          <button type="button" disabled={busy} onClick={() => onLock([], 0)}>Pass</button>
+        </div>
+      </section>
+    </div>
+    {notice && <p className="room-notice room-notice--alert" role="alert">{notice}</p>}
+  </main>;
+}
+
 export default function Room() {
   const [view, setView] = useState<View | null>(null);
   const [name, setName] = useState('');
@@ -163,7 +258,11 @@ export default function Room() {
     ? sessionStorage.getItem('horses-room-url-' + code) || location.origin : location.origin;
   const joinURL = origin + '/?join=' + code;
   const betting = view?.stage === 'betting';
-  const slip = betting && view?.me && !view.me.locked && view.me.chips >= MIN_BET;
+  if (betting && view.me && !view.me.locked && view.me.chips >= MIN_BET) {
+    return <RoomBetSlip view={view} stack={view.me.chips} hand={hand} stake={stake} busy={busy}
+      notice={error || connection} onHand={setHand} onStake={setStake}
+      onLock={(picks, chips) => perform('lock', { round: view.round, phase: view.phase, picks, chips })}/>;
+  }
   const scores = view?.board.length === 5
     ? (view.hands ?? []).filter(cards => cards.length === 2).map(cards => bestScore([...cards, ...view.board]))
     : [];
@@ -181,9 +280,9 @@ export default function Room() {
     <div className="room-table-head">
       <div>
         <header className="room-heading">
-          {!slip && <p className="room-wordmark">Texas Hold Your Horses</p>}
-          <h1>{slip ? 'Choose one hand' : !code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1>
-          {code && !slip && <p className="room-code">Room <strong>{code}</strong></p>}
+          <p className="room-wordmark">Texas Hold Your Horses</p>
+          <h1>{!code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1>
+          {code && <p className="room-code">Room <strong>{code}</strong></p>}
         </header>
         {!code && <section className="room-panel">
           <p>Open a table on the shared screen, then have players join on their phones over the same Wi-Fi.</p>
@@ -208,20 +307,15 @@ export default function Room() {
           {view.me && <p className="room-notice" role="status">You’re in, {view.me.name}. Waiting for the host.</p>}
         </>}
         {betting && view && <ul className="room-round-status" aria-label="Betting status">
-          {slip && <li>{phases[view.phase]}</li>}
           <li>{view.ready} of {view.players.length} ready</li>
           <li><strong>{view.seconds}s</strong> left</li>
         </ul>}
       </div>
-    {view && view.board.length > 0 && <div className="room-board" aria-label="Community cards">{view.board.map((card, index) =>
-        <span key={view.round + '-' + index} className={index === 4 ? 'race-river' : 'race-dealt'}
-          style={{ animationDelay: index < 3 ? (index * 150) + 'ms' : undefined }}>
-          <RaceCard card={card}/>
-        </span>)}</div>}
+    {view && <RoomBoard board={view.board} round={view.round}/>}
     {host && view?.publicStacks && <Scoreboard view={view}/>}
     </div>
     {view && view.stage !== 'lobby' && <>
-      <div className={slip ? 'room-choices' : 'room-hands'}>{handLabels.map((label, i) => {
+      <div className="room-hands">{handLabels.map((label, i) => {
         const ranked = scores[i] && (i !== DARK_HORSE || view.finish);
         const winner = view.finish?.winners.includes(i);
         const leader = leaders.includes(i);
@@ -231,31 +325,14 @@ export default function Room() {
           : onDeck ? (view.stage === 'river' ? 'Up next' : 'Revealing') : '';
         const highlight = winner ? 'race-entry--winner race-entry--called'
           : leader ? 'race-entry--leader' : onDeck ? 'race-entry--on-deck' : undefined;
-        const cards = <span className="room-pair">{[0,1].map(j => i === 4
-          ? <RevealCard key={j} card={view.hands?.[i]?.[j]} shown={Boolean(view.hands?.[i]?.[j])}/>
-          : <RaceCard key={j} card={view.hands?.[i]?.[j]}/>)}</span>;
-        const odds = <small>{profitMultipliers[view.phase] * (i === 4 ? 3 : 1)}:1 profit{view.phase > 0 && ' · ' + view.totals?.[i] + ' backed'}</small>;
-        return slip ? <label className="room-choice" key={label}>
-          <input type="radio" name="backed-hand" checked={hand === i} onChange={() => setHand(i)}/>
-          <strong>{label}</strong>{cards}{odds}
-        </label> : <section key={label} className={highlight}><strong>{label}</strong>
-          {state && <span className="room-hand-state">{state}</span>}{cards}
+        const odds = <small>{profitOdds(view.phase, i)}:1 profit{view.phase > 0 && ' · ' + view.totals?.[i] + ' backed'}</small>;
+        return <section key={label} className={highlight}><strong>{label}</strong>
+          {state && <span className="room-hand-state">{state}</span>}
+          <RoomPair cards={view.hands?.[i]} dark={i === DARK_HORSE}/>
           {ranked ? <strong>{scoreName(scores[i])}</strong>
             : betting ? odds : <strong>{view.totals?.[i]} chips</strong>}</section>;
       })}</div>
       {host && view.finish && <PayoutRecap key={view.round} standings={view.finish.standings}/>}
-      {slip && view.me && <section className="room-wager">
-        <div className="room-wager-heading"><label htmlFor="stake">Your stake</label><strong>{stake} chips</strong></div>
-        <input id="stake" type="range" min={MIN_BET} max={Math.floor(view.me.chips)} step={1} value={stake}
-          onChange={e => setStake(e.currentTarget.valueAsNumber)}/>
-        <div className="room-presets">{[MIN_BET, 25, 50].filter(n => n < Math.floor(view.me!.chips)).map(n =>
-          <button key={n} aria-pressed={stake === n} onClick={() => setStake(n)}>{n}</button>)}
-          <button aria-pressed={stake === Math.floor(view.me.chips)} onClick={() => setStake(Math.floor(view.me!.chips))}>Max · {Math.floor(view.me.chips)}</button>
-        </div>
-        <div className="room-lock"><button disabled={busy || hand === null || stake > view.me.chips} onClick={() => perform('lock', {round: view.round, phase: view.phase, picks: [hand], chips: stake})}>
-          {hand === null ? 'Choose a hand to lock' : 'Lock ' + stake + ' on ' + handLabels[hand]}</button>
-          <button disabled={busy} onClick={() => perform('lock', {round: view.round, phase: view.phase, picks: [], chips: 0})}>Pass</button></div>
-      </section>}
       {betting && view.me?.locked && <p role="status">{view.me.bets.length ? 'Locked · ' + view.me.bets.map(b => b.chips + ' on ' + handLabels[b.hand]).join(', ') : view.me.chips < MIN_BET ? 'Below the ' + MIN_BET + '-chip minimum. You’re automatically ready' : 'Pass locked'}. Watch the table.</p>}
       {view.finish && <section aria-label="Payouts">
         <h2>{allHandsTie ? 'Five-way tie · All stakes returned' : view.finish.winners.map(i => handLabels[i]).join(' & ') + (view.finish.winners.length === 1 ? ' wins' : ' tie')} · {view.finish.score}</h2>

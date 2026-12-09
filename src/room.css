@@ -64,7 +64,11 @@
 .room-invite a { display: inline-block; margin-top: 8px; color: var(--track-gold); }
 .room-join { justify-items: stretch; }
 .room-join label { font-weight: 700; }
-.room-join input { width: 100%; }
+.room-join input {
+  width: 100%;
+  /* iPhone Safari zooms when focusing text inputs smaller than 16px. */
+  font-size: max(16px, 1em);
+}
 .room-seats-status, .room-notice { overflow-wrap: anywhere; }
 .room-seats-status { color: var(--room-muted); }
 .room-notice {
@@ -82,31 +86,137 @@
 .room-hands label { display:block; padding:8px 0; cursor:pointer; }
 .room-hands .race-card,.room-board .race-card { width:48px; height:68px; }
 .room .room-pair { display:flex; gap:4px; margin:6px 0; }
-.room-choices,.room-wager { max-width:32rem; }
-.room-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.room-choice { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px; padding:8px; border:1px solid #749385; border-radius:10px; cursor:pointer; }
-.room-choice:has(:checked) { border-color:#ffe2a0; background:#275443; box-shadow:inset 0 0 0 1px #ffe2a0; }
-.room-choice:focus-within { outline:2px solid #ffe2a0; outline-offset:2px; }
-.room .room-choice input { grid-area:1 / 2; accent-color:#e6bb6e; padding:0; margin:0; width:16px; height:16px; }
-.room-choice strong { grid-area:1 / 1; font-size:15px; }
-.room-choice small { grid-column:1 / -1; text-align:center; color:#c9d7cc; font-size:12px; }
-.room-choice .room-pair { grid-column:1 / -1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; width:100%; max-width:168px; margin:0 auto; }
-.room-choice .race-card { width:100%; aspect-ratio:0.73; padding:4px; border-radius:5px; }
-.room-choice .race-card__rank { font-size:clamp(22px,6vw,32px); }
-.room-choice .race-card__suit { font-size:clamp(28px,8vw,42px); }
-.room-choice:last-child { grid-column:1 / -1; grid-template-columns:1fr minmax(90px,30%) auto; column-gap:12px; }
-.room-choice:last-child .room-pair { grid-area:1 / 2 / 3 / 3; }
-.room-choice:last-child input { grid-area:1 / 3 / 3 / 4; }
-.room-choice:last-child strong { align-self:end; }
-.room-choice:last-child small { grid-area:2 / 1; text-align:left; align-self:start; }
-.room-wager { padding:12px; border-radius:10px; background:#092e27; }
-.room-wager-heading,.room-presets,.room-lock { display:flex; align-items:center; justify-content:space-between; gap:6px; }
-.room .room-wager input[type=range] { width:100%; margin:0; padding:0; height:40px; accent-color:#f4ce8c; }
-.room-wager button { margin:0; min-height:var(--track-control-height); }
-.room-presets button,.room-lock button:last-child { background:transparent; color:inherit; border:1px solid #749385; flex:1; padding:6px; }
-.room-presets button[aria-pressed=true] { color:#ffe2a0; border-color:currentColor; }
-.room-lock { margin-top:12px; }
-.room-lock button:first-child { flex:4; }
+/* Phone betting layout. Let the page grow at extreme zoom levels or when feedback appears. */
+.room-bet-slip {
+  --bet-gap: clamp(8px, 1.6svh, 16px);
+  --bet-card: clamp(24px, min(7.2vw, 4.8svh), 40px);
+  display: grid;
+  align-content: start;
+  gap: var(--bet-gap);
+  padding-block: clamp(10px, 2.2svh, 28px);
+  padding-inline: max(clamp(12px, 3.5vw, 26px), calc((100% - 53rem) / 2));
+}
+.room-bet-header { display: grid; gap: 7px; }
+.room-bet-header h1 { font-size: clamp(1.85rem, min(6.5vw, 6svh), 3rem); }
+.room-bet-phase {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 3px;
+  color: var(--track-gold);
+  font: 700 .8rem/1.25 var(--track-label-font);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.room-bet-timer { color: var(--track-parchment); font-variant-numeric: tabular-nums; }
+.room-bet-ready { color: var(--room-muted); font: 500 .875rem/1.25 var(--track-body-font); letter-spacing: 0; text-transform: none; }
+.room-bet-board {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-block: 1px solid var(--room-border);
+  padding-block: 4px;
+  color: var(--room-muted);
+  font: 700 .75rem/1 var(--track-label-font);
+  text-transform: uppercase;
+}
+.room-bet-board .room-board { margin: 0; }
+.room-bet-body { display: grid; gap: var(--bet-gap); align-items: start; }
+.room-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.room-choice {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--track-control-height);
+  padding: clamp(6px, 1.35svh, 12px) clamp(5px, 1.5vw, 12px);
+  border: 1px solid var(--room-border);
+  border-radius: var(--track-radius);
+  background: #17342d;
+  cursor: pointer;
+}
+.room-choice[data-dark=true] { grid-column: 1 / -1; background: #293e31; border-color: #b49156; }
+.room-choice:has(:checked) {
+  border-color: var(--track-focus-dark);
+  background: #315441;
+  box-shadow: inset 0 0 0 1px var(--track-focus-dark);
+}
+.room-choice:has(:focus-visible) { outline: 2px solid var(--track-focus-dark); outline-offset: 2px; }
+.room-choice input { accent-color: var(--track-gold); margin: 0; width: 14px; height: 14px; }
+.room-choice input:focus-visible { outline: none; }
+.room-choice-details { display: grid; gap: 2px; line-height: 1.1; }
+.room-choice-details strong { font-size: .95rem; }
+.room-choice-details small { color: var(--room-muted); font-size: .78rem; letter-spacing: 0; }
+.room-bet-slip .room-pair { display: flex; gap: 3px; margin: 0; }
+.room-choice .race-card, .room-bet-board .race-card {
+  width: var(--bet-card);
+  height: auto;
+  aspect-ratio: .72;
+  padding: 1px 2px 2px;
+  border-radius: 4px;
+}
+.room-bet-slip .race-card__rank { font-size: max(11px, calc(var(--bet-card) * .47)); }
+.room-bet-slip .race-card__suit { font-size: max(15px, calc(var(--bet-card) * .62)); }
+.room-wager {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--room-border);
+  border-radius: var(--track-radius);
+  background: #112d25;
+}
+.room .room-wager { margin: 0; }
+.room-wager-heading, .room-presets, .room-lock { display: flex; align-items: center; gap: 6px; }
+.room-wager-heading { justify-content: space-between; line-height: 1.2; overflow-wrap: anywhere; }
+.room-wager-heading label { font-weight: 650; }
+.room-wager-heading strong { margin-inline-start: 3px; color: var(--track-gold); font-variant-numeric: tabular-nums; }
+.room-wager-heading > span { font-size: .875rem; color: var(--room-muted); text-align: right; }
+.room-wager input[type=range] { width: 100%; margin: 0; height: var(--track-control-height); accent-color: var(--track-gold); }
+.room-presets button, .room-lock button:last-child {
+  flex: 1;
+  padding: 4px;
+  border-color: var(--room-border);
+  background: transparent;
+  color: inherit;
+}
+.room-presets button[aria-pressed=true] { color: var(--track-gold); border-color: currentColor; background: #2b4738; }
+.room-lock button:first-child { flex: 3; min-width: 0; overflow-wrap: anywhere; }
+.room-lock button:last-child { flex: 0 0 4.5rem; }
+@media (max-width: 599px) and (max-height: 520px) {
+  .room-bet-slip { --bet-gap: 6px; padding-block: 8px; }
+  .room-bet-header { gap: 5px; }
+  .room-choices { gap: 4px; }
+  .room-choice { padding: 4px; column-gap: 4px; }
+  .room-choice-details small:first-of-type { white-space: nowrap; }
+}
+@media (min-width: 600px), (min-width: 540px) and (orientation: landscape) {
+  .room-bet-slip { --bet-card: clamp(27px, 5.75svh, 44px); }
+  .room-bet-header { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px; }
+  .room-bet-board { border-block: 0; padding-block: 0; }
+  .room-bet-body { grid-template-columns: minmax(0, 1fr) minmax(220px, .75fr); }
+}
+@media (min-width: 860px) and (min-height: 481px) {
+  .room-bet-body { grid-template-columns: 1fr; }
+  .room-choices { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .room-choice, .room-choice[data-dark=true] {
+    grid-column: auto;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .room-choice .room-pair { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .room-choice input { grid-column: 2; grid-row: 1; }
+  .room-wager { max-width: 30rem; justify-self: end; width: 100%; }
+}
 .room-hands .race-entry--leader { border-color:#9dbb98; background:#e2ead8; color:#203c2e; }
 .room-hands .race-entry--winner { border-color:#e4ba70; background:#efdcad; color:#422e1b; box-shadow:inset 0 0 0 2px #a07132; }
 .room-hands .race-entry--on-deck { border-color:#b49156; background:#293e31; }
