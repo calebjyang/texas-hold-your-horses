@@ -1,0 +1,19 @@
+:root {
+  --track-display-font: Georgia, serif;
+  --track-body-font: system-ui, sans-serif;
+  --track-label-font: ui-monospace, monospace;
+  --track-felt: #19382b;
+  --track-paper: #f3e9d4;
+  --track-parchment: #fff7e6;
+  --track-ink: #1d3027;
+  --track-gold: #f0d6aa;
+  --track-focus-light: #8a4c25;
+  --track-focus-dark: #ffe2a0;
+  --track-control-height: 44px;
+  --track-radius: 8px;
+}
+
+:is(.race, .room) :is(button, a, input, summary):focus-visible {
+  outline: 3px solid var(--track-focus, var(--track-focus-light));
+  outline-offset: 3px;
+}
