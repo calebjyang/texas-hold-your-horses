@@ -1,0 +1,257 @@
+.room-host {
+  --host-gap: clamp(10px, 1.35vw, 24px);
+  --host-panel: #15382e;
+  --host-surface: #102e26;
+  --host-rule: #527463;
+  --host-brass: #b99b68;
+  display: grid;
+  align-content: start;
+  gap: var(--host-gap);
+  padding-block: clamp(12px, 3svh, 36px);
+}
+.room-host :is(section, p) { margin: 0; }
+.room-host h1 { font-size: clamp(2rem, min(5.6vw, 7svh), 5.5rem); }
+.room-host h2 { margin: 0; font: 700 clamp(1.25rem, 2vw, 1.85rem)/1.15 var(--track-display-font); }
+.host-bar, .host-bar-tools, .host-panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.host-bar { padding-bottom: 10px; border-bottom: 1px solid var(--host-brass); }
+.host-bar .room-wordmark { font-size: clamp(.75rem, 1.2vw, 1rem); }
+.host-bar-tools { justify-content: flex-start; gap: 8px; }
+.host-bar .room-code { padding: 4px 8px; }
+.room-menu { position: relative; z-index: 4; }
+.room-menu summary {
+  padding: 5px 10px;
+  border: 1px solid var(--room-border);
+  border-radius: var(--track-radius);
+  cursor: pointer;
+}
+.room-menu button { position: absolute; inset: calc(100% + 6px) 0 auto auto; white-space: nowrap; box-shadow: 0 4px 12px #09201988; }
+.room-host .host-action { padding: 9px clamp(16px, 2vw, 28px); font-size: 1.1rem; }
+.host-entry, .host-invite, .host-seats, .room-scores {
+  min-width: 0;
+  border: 1px solid var(--host-rule);
+  border-radius: 12px;
+  padding: clamp(14px, 2.4vw, 32px);
+}
+.host-entry {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  width: min(100%, 44rem);
+  background: var(--host-panel);
+}
+.host-entry p { max-width: 34ch; color: var(--room-muted); font-size: 1.15rem; }
+.host-lobby, .host-play { display: grid; gap: var(--host-gap); align-items: start; }
+.host-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 34%);
+  gap: clamp(12px, 3vw, 48px);
+  align-items: center;
+  min-height: min(46svh, 22rem);
+  border: 3px double #9d7d51;
+  padding: clamp(18px, 3.2vw, 46px);
+  color: var(--track-ink);
+  background: linear-gradient(120deg, #fbf1dc, var(--track-paper));
+  --track-focus: var(--track-focus-light);
+}
+.host-invite h1 { color: var(--track-ink); }
+.host-invite p {
+  max-width: 32ch;
+  margin: 10px 0;
+  font-size: clamp(1rem, 1.65vw, 1.4rem);
+}
+.host-invite a { display: inline-flex; align-items: center; min-height: var(--track-control-height); color: #75472d; font-weight: 700; }
+.host-invite svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 16rem;
+  justify-self: end;
+  background: white;
+  border-radius: var(--track-radius);
+}
+.host-seats, .room-scores { background: var(--host-surface); }
+.host-seats { display: grid; align-content: start; gap: 14px; }
+.host-panel-title > span { color: var(--room-muted); font: 700 .88rem/1.2 var(--track-label-font); }
+.host-panel-title .host-seat-count { color: var(--track-gold); font-size: 1rem; white-space: nowrap; }
+.host-seats p { color: var(--room-muted); }
+.host-seats ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.host-seats li {
+  padding: 5px 10px;
+  border-left: 2px solid var(--host-brass);
+  background: var(--host-panel);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.host-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: clamp(10px, 1.5vw, 22px);
+  border: 1px solid var(--host-rule);
+  border-radius: 12px;
+  background: var(--host-surface);
+}
+.host-stage[data-finish=true] { border-color: var(--host-brass); }
+.host-stage .room-wordmark { margin-bottom: 3px; }
+.host-stage .host-finish-call { margin-top: 5px; color: var(--track-gold); font-size: clamp(1rem, 1.6vw, 1.4rem); overflow-wrap: anywhere; }
+.host-stage > div { min-width: 0; }
+.host-race-status { display: flex; gap: clamp(12px, 2.4vw, 32px); margin: 0; font-variant-numeric: tabular-nums; }
+.host-race-status > div { padding-left: 10px; border-left: 1px solid var(--host-rule); }
+.host-race-status dt { color: var(--room-muted); font-size: .875rem; }
+.host-race-status dd { margin: 0; color: var(--track-gold); font: 700 clamp(1.65rem, 3vw, 2.6rem)/1.05 var(--track-label-font); }
+.host-race-status dd span { font-size: .65em; }
+.host-race-status [data-urgent=true] dd { color: #ffb298; }
+.host-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.host-progress li {
+  padding: 6px 8px;
+  border-top: 2px solid var(--host-rule);
+  color: var(--room-muted);
+  background: #102e2685;
+  font: 650 clamp(.75rem, 1.2vw, .95rem)/1.15 var(--track-body-font);
+  text-align: center;
+}
+.host-progress li[data-past=true] { border-color: #8fa88e; }
+.host-progress li[aria-current=step] { border-color: var(--host-brass); color: var(--track-ink); background: var(--track-gold); }
+.host-track { display: grid; gap: var(--host-gap); min-width: 0; }
+.host-board, .host-field {
+  min-width: 0;
+  padding: clamp(10px, 1.4vw, 20px);
+  border: 1px solid var(--host-rule);
+  border-radius: 12px;
+  background: var(--host-panel);
+}
+.host-board .room-board { justify-content: center; gap: clamp(4px, 1.2vw, 14px); margin: 8px 0 0; }
+.host-board .room-board > span { width: min(16%, clamp(36px, 9svh, 104px)); min-width: 0; }
+.host-board .race-card, .host-field .race-card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: .72;
+  border-radius: 5px;
+  padding: 4%;
+}
+.host-board .race-card__rank, .host-field .race-card__rank { font-size: clamp(13px, 1.6vw, 28px); }
+.host-board .race-card__suit, .host-field .race-card__suit { font-size: clamp(18px, 2.2vw, 40px); }
+.host-board .race-card--empty { border-color: #748d7b; color: #aec0a8; }
+.host-field .room-hands {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(5px, .7vw, 12px);
+  margin: 8px 0 0;
+}
+.host-field .room-hands section {
+  --hand-accent: var(--track-parchment);
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  justify-items: center;
+  align-items: start;
+  row-gap: 4px;
+  min-width: 0;
+  padding: clamp(7px, 1vw, 12px);
+  border: 1px solid var(--host-rule);
+  border-radius: var(--track-radius);
+  background: var(--host-surface);
+  box-shadow: none;
+  color: var(--track-parchment);
+  text-align: center;
+}
+.host-field .room-hands section[data-dark=true] { border-color: var(--host-brass); }
+.host-field .room-hands section > strong:first-child { color: var(--hand-accent); font: 700 clamp(1rem, 1.55vw, 1.6rem)/1.12 var(--track-display-font); }
+.host-field .room-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-row: 2;
+  gap: 4px;
+  width: min(100%, clamp(60px, 17svh, 144px));
+  margin: 2px 0;
+}
+.host-field .room-pair > :first-child { transform: rotate(-3deg); }
+.host-field .room-pair > :last-child { transform: rotate(3deg); }
+.host-field .room-pair .race-card { box-shadow: 0 2px 5px #071f1965; }
+.host-field .room-pair .race-card--back { box-shadow: inset 0 0 0 2px #1a3228, inset 0 0 0 3px #ae906a; }
+.host-field .room-hands small, .host-field .room-hands section > strong:last-child {
+  grid-row: 4;
+  color: var(--room-muted);
+  font-size: clamp(.8rem, 1vw, 1rem);
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+.host-field .room-hand-state { grid-row: 3; color: var(--hand-accent); }
+.host-field .room-hands .race-entry--leader { --hand-accent: #b8ffcf; border-color: #7ceba7; }
+.host-field .room-hands .race-entry--on-deck { --hand-accent: #e5c99a; }
+.host-field .room-hands .race-entry--winner { --hand-accent: #ffdf86; border-color: #ffc94f; background: #393c25; }
+.host-field :is(.race-entry--leader, .race-entry--winner) .race-card--face { outline: 2px solid var(--hand-accent); }
+.room-scores { padding: clamp(12px, 1.7vw, 22px); }
+.room-scores ol { margin: 8px 0 0; padding: 0; list-style: none; }
+.room-scores li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 7px 0;
+}
+.room-scores li + li { border-top: 1px solid var(--host-rule); }
+.chip-player { min-width: 0; overflow-wrap: anywhere; }
+.chip-rank, .room-scores b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip-rank { color: var(--room-muted); }
+.chip-leader .chip-rank { color: var(--track-gold); }
+.chip-crown { margin-inline-start: 3px; }
+.chip-net { display: inline-block; margin-inline-start: .35em; padding: 1px 6px; border-radius: 5px; background: #30483e; color: #dfebdf; font-size: .9em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip-net[data-result=gain] { background: #204e37; color: #b6ffca; }
+.chip-net[data-result=loss] { background: #51362e; color: #ffcab6; }
+.chip-track, .chip-track span { display: block; height: 4px; border-radius: 6px; }
+.chip-track { grid-area: 2 / 2 / 3 / -1; background: #38564c; }
+.chip-track span { background: #92baaa; transition: width .45s ease; }
+.chip-leader .chip-track span { background: #eac37e; }
+.room-recap {
+  padding: 12px;
+  border-block: 1px solid var(--host-brass);
+  background: linear-gradient(90deg, transparent, #23483a 12%, #23483a 88%, transparent);
+  text-align: center;
+}
+.room-recap h2 { color: var(--track-gold); }
+.room-recap ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.room-recap li { display: grid; align-content: center; border-radius: 8px; padding: 4px; overflow-wrap: anywhere; }
+.room-recap .chip-net { margin: 0; padding: 0; background: transparent; font: 700 clamp(1.65rem, 2.7vw, 3rem)/1.1 var(--track-display-font); }
+@media (min-width: 820px) {
+  .host-lobby, .host-play { grid-template-columns: minmax(0, 1fr) clamp(218px, 25vw, 335px); }
+  .host-lobby { align-items: stretch; }
+  .host-seats .host-action { align-self: end; }
+}
+@media (max-width: 620px) {
+  .host-invite { min-height: 0; }
+  .host-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .host-field .room-hands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .host-field .room-hands section[data-dark=true] { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-recap li { animation: room-recap-player 1100ms ease-out both; }
+  @keyframes room-recap-player {
+    0% { opacity: 0; transform: translateY(8px); }
+    25% { opacity: 1; transform: translateY(-2px); background: #486349; }
+    100% { opacity: 1; transform: none; background: transparent; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip-track span { transition: none; }
+}
