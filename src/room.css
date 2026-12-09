@@ -64,7 +64,11 @@
 .room-invite a { display: inline-block; margin-top: 8px; color: var(--track-gold); }
 .room-join { justify-items: stretch; }
 .room-join label { font-weight: 700; }
-.room-join input { width: 100%; }
+.room-join input {
+  width: 100%;
+  /* iPhone Safari zooms when focusing text inputs smaller than 16px. */
+  font-size: max(16px, 1em);
+}
 .room-seats-status, .room-notice { overflow-wrap: anywhere; }
 .room-seats-status { color: var(--room-muted); }
 .room-notice {
