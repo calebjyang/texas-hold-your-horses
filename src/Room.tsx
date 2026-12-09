@@ -170,7 +170,7 @@ export default function Room() {
   const leaders = scores.length && !view?.finish ? visibleLeaders({ scores }) : [];
   const allHandsTie = view?.finish?.winners.length === handLabels.length;
   const upset = view?.finish?.winners.length === 1 && view.finish.winners[0] === DARK_HORSE;
-  return <main className={host && view ? "room room-host" : "room"}>
+  return <main className={host && view ? 'room room-host' : 'room room-player'}>
     {host && upset && <VictoryGallop key={view?.round}/>}
     {host && view && sessionStorage.getItem(key) && <details className="room-menu">
       <summary>Game menu</summary>
@@ -179,21 +179,40 @@ export default function Room() {
       }}>End game</button>
     </details>}
     <div className="room-table-head">
-    <div>
-    <header>{!slip && <small>Texas Hold Your Horses</small>}<h1>{slip ? 'Choose one hand' : !code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1></header>
-    {!code && <button disabled={busy} onClick={() => perform('create')}>Create room</button>}
-    {code && !slip && <small>Room {code}</small>}
-    {view?.stage === 'lobby' && <>
-      {host && <section><QRCodeSVG value={joinURL} size={192} marginSize={4}/><p>Scan to take a seat on the same Wi-Fi.</p><a href={joinURL}>{joinURL}</a></section>}
-      {!host && !view.me && <form onSubmit={e => { e.preventDefault(); perform('join', { name }); }}>
-        <label>Your name <input required maxLength={24} value={name} onChange={e => setName(e.target.value)}/></label>
-        <button disabled={busy || view.players.length >= 6}>Join table</button></form>}
-      <p>{view.players.length}/6 seated{!host && ' · ' + (view.players.join(', ') || 'Waiting for players')}</p>
-      {host && <button disabled={busy || view.players.length === 0} onClick={() => perform('start', {round: view.round})}>Start betting</button>}
-      {view.me && <p>You’re in, {view.me.name}. Waiting for the host.</p>}
-    </>}
-    {betting && view && <p>{phases[view.phase]} · {view.ready} of {view.players.length} ready · {view.seconds}s left</p>}
-    </div>
+      <div>
+        <header className="room-heading">
+          {!slip && <p className="room-wordmark">Texas Hold Your Horses</p>}
+          <h1>{slip ? 'Choose one hand' : !code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1>
+          {code && !slip && <p className="room-code">Room <strong>{code}</strong></p>}
+        </header>
+        {!code && <section className="room-panel">
+          <p>Open a table on the shared screen, then have players join on their phones over the same Wi-Fi.</p>
+          <button disabled={busy} onClick={() => perform('create')}>Create room</button>
+        </section>}
+        {view?.stage === 'lobby' && <>
+          {host && <section className="room-panel room-invite" aria-label="Invite players">
+            <QRCodeSVG value={joinURL} size={192} marginSize={4} title="QR code to join this table"/>
+            <div>
+              <h2>Scan to join</h2>
+              <p>Players need to be on the same Wi-Fi as the host.</p>
+              <a href={joinURL}>Open the player link</a>
+            </div>
+          </section>}
+          {!host && !view.me && <form className="room-panel room-join" onSubmit={e => { e.preventDefault(); perform('join', { name }); }}>
+            <label htmlFor="player-name">Your name</label>
+            <input id="player-name" required maxLength={24} value={name} onChange={e => setName(e.target.value)}/>
+            <button disabled={busy || view.players.length >= 6}>Join table</button>
+          </form>}
+          <p className="room-seats-status">{view.players.length}/6 seated{!host && ' · ' + (view.players.join(', ') || 'Waiting for players')}</p>
+          {host && <button disabled={busy || view.players.length === 0} onClick={() => perform('start', {round: view.round})}>Start betting</button>}
+          {view.me && <p className="room-notice" role="status">You’re in, {view.me.name}. Waiting for the host.</p>}
+        </>}
+        {betting && view && <ul className="room-round-status" aria-label="Betting status">
+          {slip && <li>{phases[view.phase]}</li>}
+          <li>{view.ready} of {view.players.length} ready</li>
+          <li><strong>{view.seconds}s</strong> left</li>
+        </ul>}
+      </div>
     {view && view.board.length > 0 && <div className="room-board" aria-label="Community cards">{view.board.map((card, index) =>
         <span key={view.round + '-' + index} className={index === 4 ? 'race-river' : 'race-dealt'}
           style={{ animationDelay: index < 3 ? (index * 150) + 'ms' : undefined }}>
@@ -246,6 +265,6 @@ export default function Room() {
         {host && <button disabled={busy} onClick={() => perform('start', {round: view.round})}>{view.finish.matchOver ? 'Start new match' : 'Deal next race'}</button>}
       </section>}
     </>}
-    {(error || connection) && <p role="alert">{error || connection}</p>}
+    {(error || connection) && <p className="room-notice room-notice--alert" role="alert">{error || connection}</p>}
   </main>;
 }
