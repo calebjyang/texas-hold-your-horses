@@ -82,8 +82,7 @@
 .room-round-status strong { color: var(--track-parchment); font-variant-numeric: tabular-nums; }
 .room-hands { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:8px; }
 .room-hands section { border:1px solid #749385; border-radius:10px; padding:12px; margin:0; }
-.room-hands section div,.room-board { display:flex; gap:4px; margin:8px 0; }
-.room-hands label { display:block; padding:8px 0; cursor:pointer; }
+.room-board { display:flex; gap:4px; margin:8px 0; }
 .room-hands .race-card,.room-board .race-card { width:48px; height:68px; }
 .room .room-pair { display:flex; gap:4px; margin:6px 0; }
 /* Phone betting layout. Let the page grow at extreme zoom levels or when feedback appears. */
