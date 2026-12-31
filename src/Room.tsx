@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { RaceCard, RevealCard } from './App';
 import { bestScore, handLabels, MIN_BET, phases, profitMultipliers, scoreName } from './utils/localRace';
@@ -255,20 +255,35 @@ function RoomHands({ view }: { view: View }) {
   })}</div>;
 }
 
+function HostNotice({ notice, reveal = false }: { notice: string; reveal?: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (reveal) ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [notice, reveal]);
+  return <p ref={ref} className="room-notice room-notice--alert host-notice" role="alert">{notice}</p>;
+}
+
 type RoomHostProps = {
   view: View | null;
   joinURL: string;
   busy: boolean;
   notice: string;
+  failedAction: string;
   canControl: boolean;
   onCreate: () => void;
   onStart: (round: number) => void;
   onEnd: () => void;
 };
 
-function RoomHost({ view, joinURL, busy, notice, canControl, onCreate, onStart, onEnd }: RoomHostProps) {
+function RoomHost({ view, joinURL, busy, notice, failedAction, canControl, onCreate, onStart, onEnd }: RoomHostProps) {
   const finish = view?.finish;
   const upset = isDarkHorseUpset(finish ?? null);
+  // Show a failed action's error beside the button that triggered it. Other errors sit under the top bar.
+  const noticeAt = failedAction === 'create' && !view ? 'entry'
+    : failedAction === 'start' && canControl && view?.stage === 'lobby' ? 'seats'
+    : failedAction === 'start' && canControl && finish ? 'stage' : 'bar';
+  const noticeFor = (place: typeof noticeAt) => notice && noticeAt === place
+    && <HostNotice notice={notice} reveal={Boolean(failedAction)}/>;
   return <main className="room room-host">
     {view && upset && <VictoryGallop key={view.round}/>}
     <header className="host-bar">
@@ -277,18 +292,23 @@ function RoomHost({ view, joinURL, busy, notice, canControl, onCreate, onStart, 
         {code && <p className="room-code">Room <strong>{code}</strong></p>}
         {view && canControl && <details className="room-menu">
           <summary>Game menu</summary>
-          <button type="button" disabled={busy} onClick={() => {
-            if (window.confirm('End this game for everyone? Starting a new game gives you a fresh room code.')) onEnd();
+          <button type="button" disabled={busy} onClick={event => {
+            if (!window.confirm('End this game for everyone? Starting a new game gives you a fresh room code.')) return;
+            // Close the menu so it can't cover an error from this action.
+            event.currentTarget.closest('details')?.removeAttribute('open');
+            onEnd();
           }}>End game</button>
         </details>}
       </div>
     </header>
+    {noticeFor('bar')}
 
     {!view && <section className="host-entry">
       <h1>{code ? 'Opening the table…' : 'Host a table'}</h1>
       {!code && <>
         <p>Keep this screen open for the race. Players join on their phones over the same Wi-Fi.</p>
         <button type="button" className="host-action" disabled={busy} onClick={onCreate}>Create room</button>
+        {noticeFor('entry')}
       </>}
     </section>}
 
@@ -310,6 +330,7 @@ function RoomHost({ view, joinURL, busy, notice, canControl, onCreate, onStart, 
           : <ul>{view.players.map((name, index) => <li key={index}>{name}</li>)}</ul>}
         {canControl && <button type="button" className="host-action" disabled={busy || view.players.length === 0}
           onClick={() => onStart(view.round)}>Start betting</button>}
+        {noticeFor('seats')}
       </section>
     </div>}
 
@@ -327,6 +348,7 @@ function RoomHost({ view, joinURL, busy, notice, canControl, onCreate, onStart, 
         </dl>}
         {finish && canControl && <button type="button" className="host-action" disabled={busy}
           onClick={() => onStart(view.round)}>{finish.matchOver ? 'Start new match' : 'Deal next race'}</button>}
+        {noticeFor('stage')}
       </section>
       <ol className="host-progress" aria-label="Race progress">
         {phases.map((phase, index) => <li key={phase} aria-current={index === view.phase ? 'step' : undefined}
@@ -350,8 +372,6 @@ function RoomHost({ view, joinURL, busy, notice, canControl, onCreate, onStart, 
       </div>
       {finish && <PayoutRecap key={view.round} standings={finish.standings}/>}
     </>}
-
-    {notice && <p className="room-notice room-notice--alert" role="alert">{notice}</p>}
   </main>;
 }
 
@@ -361,6 +381,7 @@ export default function Room() {
   const [hand, setHand] = useState<number | null>(null);
   const [stake, setStake] = useState(MIN_BET);
   const [error, setError] = useState('');
+  const [failedAction, setFailedAction] = useState('');
   const [connection, setConnection] = useState('');
   const [ended, setEnded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -403,7 +424,7 @@ export default function Room() {
         sessionStorage.setItem(key, result.token);
       }
       if (code) setView(await request('/' + code));
-    } catch (err) { setError((err as Error).message); }
+    } catch (err) { setError((err as Error).message); setFailedAction(action); }
     finally { setBusy(false); }
   }
 
@@ -416,6 +437,7 @@ export default function Room() {
     const origin = ['localhost', '127.0.0.1'].includes(location.hostname)
       ? sessionStorage.getItem('horses-room-url-' + code) || location.origin : location.origin;
     return <RoomHost view={view} joinURL={origin + '/?join=' + code} busy={busy} notice={error || connection}
+      failedAction={error ? failedAction : ''}
       canControl={Boolean(sessionStorage.getItem(key))} onCreate={() => perform('create')}
       onStart={round => perform('start', { round })} onEnd={() => perform('end')}/>;
   }

@@ -1,5 +1,5 @@
 .room-host {
-  --host-gap: clamp(10px, 1.35vw, 24px);
+  --host-gap: clamp(10px, min(1.2vw, 1.6svh), 22px);
   --host-panel: #15382e;
   --host-surface: #102e26;
   --host-rule: #527463;
@@ -7,11 +7,13 @@
   display: grid;
   align-content: start;
   gap: var(--host-gap);
-  padding-block: clamp(12px, 3svh, 36px);
+  padding-block: clamp(10px, 2svh, 28px);
 }
+.room-host:has(.host-play) { padding-inline: max(clamp(12px, 2.2vw, 40px), calc((100% - 2000px) / 2)); }
 .room-host :is(section, p) { margin: 0; }
 .room-host h1 { font-size: clamp(2rem, min(5.6vw, 7svh), 5.5rem); }
-.room-host h2 { margin: 0; font: 700 clamp(1.25rem, 2vw, 1.85rem)/1.15 var(--track-display-font); }
+.room-host h2 { margin: 0; font: 700 clamp(1.25rem, min(1.8vw, 2.8svh), 2rem)/1.15 var(--track-display-font); }
+.host-stage h1 { font-size: clamp(2rem, min(5vw, 5.8svh), 5.5rem); }
 .host-bar, .host-bar-tools, .host-panel-title {
   display: flex;
   flex-wrap: wrap;
@@ -19,7 +21,7 @@
   justify-content: space-between;
   gap: 8px 16px;
 }
-.host-bar { padding-bottom: 10px; border-bottom: 1px solid var(--host-brass); }
+.host-bar { padding-bottom: 8px; border-bottom: 1px solid var(--host-brass); }
 .host-bar .room-wordmark { font-size: clamp(.75rem, 1.2vw, 1rem); }
 .host-bar-tools { justify-content: flex-start; gap: 8px; }
 .host-bar .room-code { padding: 4px 8px; }
@@ -31,6 +33,11 @@
   cursor: pointer;
 }
 .room-menu button { position: absolute; inset: calc(100% + 6px) 0 auto auto; white-space: nowrap; box-shadow: 0 4px 12px #09201988; }
+.room-host .host-notice { scroll-margin: 12px; }
+.room-host > .host-notice { position: sticky; top: 8px; z-index: 3; box-shadow: 0 6px 18px #09201999; }
+.host-stage .host-notice { flex: 1 0 100%; }
+.host-entry .host-notice { justify-self: stretch; max-width: none; color: inherit; font-size: inherit; }
+.host-seats .host-notice { color: inherit; }
 .room-host .host-action { padding: 9px clamp(16px, 2vw, 28px); font-size: 1.1rem; }
 .host-entry, .host-invite, .host-seats, .room-scores {
   min-width: 0;
@@ -94,7 +101,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 20px;
-  padding: clamp(10px, 1.5vw, 22px);
+  padding: clamp(8px, 1.4svh, 20px) clamp(10px, 1.5vw, 24px);
   border: 1px solid var(--host-rule);
   border-radius: 12px;
   background: var(--host-surface);
@@ -106,7 +113,7 @@
 .host-race-status { display: flex; gap: clamp(12px, 2.4vw, 32px); margin: 0; font-variant-numeric: tabular-nums; }
 .host-race-status > div { padding-left: 10px; border-left: 1px solid var(--host-rule); }
 .host-race-status dt { color: var(--room-muted); font-size: .875rem; }
-.host-race-status dd { margin: 0; color: var(--track-gold); font: 700 clamp(1.65rem, 3vw, 2.6rem)/1.05 var(--track-label-font); }
+.host-race-status dd { margin: 0; color: var(--track-gold); font: 700 clamp(1.65rem, min(3vw, 4.4svh), 3rem)/1.05 var(--track-label-font); }
 .host-race-status dd span { font-size: .65em; }
 .host-race-status [data-urgent=true] dd { color: #ffb298; }
 .host-progress {
@@ -130,37 +137,47 @@
 .host-track { display: grid; gap: var(--host-gap); min-width: 0; }
 .host-board, .host-field {
   min-width: 0;
-  padding: clamp(10px, 1.4vw, 20px);
+  padding: clamp(8px, min(1vw, 1.3svh), 18px);
   border: 1px solid var(--host-rule);
   border-radius: 12px;
   background: var(--host-panel);
 }
-.host-board .room-board { justify-content: center; gap: clamp(4px, 1.2vw, 14px); margin: 8px 0 0; }
-.host-board .room-board > span { width: min(16%, clamp(36px, 9svh, 104px)); min-width: 0; }
+/* Card sizes follow the space available, and card text scales with the card. */
+.host-board .room-board {
+  --board-gap: clamp(4px, 1vw, 18px);
+  --card-w: min(calc((100cqw - 4 * var(--board-gap)) / 5), clamp(56px, var(--board-card-max, min(12svh, calc(9svh + 22px))), 160px));
+  container-type: inline-size;
+  justify-content: center;
+  gap: var(--board-gap);
+  margin: 8px 0 0;
+}
+.host-board .room-board > span { width: var(--card-w); min-width: 0; }
 .host-board .race-card, .host-field .race-card {
   width: 100%;
   height: auto;
   aspect-ratio: .72;
-  border-radius: 5px;
-  padding: 4%;
+  border-radius: max(5px, calc(var(--card-w) * .07));
+  padding: 5% 7%;
 }
-.host-board .race-card__rank, .host-field .race-card__rank { font-size: clamp(13px, 1.6vw, 28px); }
-.host-board .race-card__suit, .host-field .race-card__suit { font-size: clamp(18px, 2.2vw, 40px); }
+.host-board .race-card__rank, .host-field .race-card__rank { font-size: max(13px, calc(var(--card-w) * .42)); }
+.host-board .race-card__suit, .host-field .race-card__suit { font-size: max(18px, calc(var(--card-w) * .6)); }
 .host-board .race-card--empty { border-color: #748d7b; color: #aec0a8; }
 .host-field .room-hands {
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(5px, .7vw, 12px);
+  gap: clamp(5px, .6vw, 12px);
   margin: 8px 0 0;
 }
 .host-field .room-hands section {
   --hand-accent: var(--track-parchment);
+  container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto 1fr;
   justify-items: center;
   align-items: start;
   row-gap: 4px;
   min-width: 0;
-  padding: clamp(7px, 1vw, 12px);
+  padding: clamp(6px, .6vw, 12px) clamp(5px, .5vw, 10px);
   border: 1px solid var(--host-rule);
   border-radius: var(--track-radius);
   background: var(--host-surface);
@@ -169,27 +186,46 @@
   text-align: center;
 }
 .host-field .room-hands section[data-dark=true] { border-color: var(--host-brass); }
-.host-field .room-hands section > strong:first-child { color: var(--hand-accent); font: 700 clamp(1rem, 1.55vw, 1.6rem)/1.12 var(--track-display-font); }
+.host-field .room-hands section > strong:first-child { color: var(--hand-accent); font: 700 clamp(1rem, min(1.55vw, 2.8svh), 1.9rem)/1.12 var(--track-display-font); }
 .host-field .room-pair {
+  --card-w: min(calc((100cqw - 8px) / 2), var(--hand-card-max, clamp(60px, min(11svh, calc(8svh + 22px)), 150px)));
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, var(--card-w));
   grid-row: 2;
   gap: 4px;
-  width: min(100%, clamp(60px, 17svh, 144px));
-  margin: 2px 0;
+  margin: 4px 0;
 }
-.host-field .room-pair > :first-child { transform: rotate(-3deg); }
-.host-field .room-pair > :last-child { transform: rotate(3deg); }
+.host-field .room-pair > :first-child { transform: rotate(-2deg); }
+.host-field .room-pair > :last-child { transform: rotate(2deg); }
 .host-field .room-pair .race-card { box-shadow: 0 2px 5px #071f1965; }
 .host-field .room-pair .race-card--back { box-shadow: inset 0 0 0 2px #1a3228, inset 0 0 0 3px #ae906a; }
+.host-field .room-pair .race-card--back svg { max-width: 50%; }
 .host-field .room-hands small, .host-field .room-hands section > strong:last-child {
   grid-row: 4;
   color: var(--room-muted);
-  font-size: clamp(.8rem, 1vw, 1rem);
+  font-size: clamp(.8rem, 1vw, 1.15rem);
   letter-spacing: 0;
   line-height: 1.2;
 }
-.host-field .room-hand-state { grid-row: 3; color: var(--hand-accent); }
+.host-field .room-hand-state {
+  grid-row: 3;
+  max-width: 100%;
+  padding: .2em .6em;
+  border-radius: .8em;
+  background: var(--hand-accent);
+  color: #15382c;
+  font-size: clamp(13px, min(max(1.1vw, 1.5svh), 10cqw), 22px);
+  font-weight: 800;
+  letter-spacing: .03em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.host-field .race-entry--on-deck .room-hand-state { background: none; color: var(--hand-accent); box-shadow: inset 0 0 0 1px var(--host-brass); }
+.host-field .race-entry--winner .room-hand-state {
+  padding: .22em .8em;
+  color: #462e08;
+  font-size: clamp(15px, min(max(1.3vw, 1.9svh), 11cqw), 26px);
+}
 .host-field .room-hands .race-entry--leader { --hand-accent: #b8ffcf; border-color: #7ceba7; }
 .host-field .room-hands .race-entry--on-deck { --hand-accent: #e5c99a; }
 .host-field .room-hands .race-entry--winner { --hand-accent: #ffdf86; border-color: #ffc94f; background: #393c25; }
@@ -217,7 +253,7 @@
 .chip-track span { background: #92baaa; transition: width .45s ease; }
 .chip-leader .chip-track span { background: #eac37e; }
 .room-recap {
-  padding: 12px;
+  padding: clamp(6px, .8svh, 12px);
   border-block: 1px solid var(--host-brass);
   background: linear-gradient(90deg, transparent, #23483a 12%, #23483a 88%, transparent);
   text-align: center;
@@ -232,9 +268,10 @@
   list-style: none;
 }
 .room-recap li { display: grid; align-content: center; border-radius: 8px; padding: 4px; overflow-wrap: anywhere; }
-.room-recap .chip-net { margin: 0; padding: 0; background: transparent; font: 700 clamp(1.65rem, 2.7vw, 3rem)/1.1 var(--track-display-font); }
+.room-recap .chip-net { margin: 0; padding: 0; background: transparent; font: 700 clamp(1.65rem, min(2.7vw, 3.8svh), 3rem)/1.1 var(--track-display-font); }
 @media (min-width: 820px) {
-  .host-lobby, .host-play { grid-template-columns: minmax(0, 1fr) clamp(218px, 25vw, 335px); }
+  .host-lobby { grid-template-columns: minmax(0, 1fr) clamp(218px, 25vw, 335px); }
+  .host-play { grid-template-columns: minmax(0, 1fr) clamp(230px, 21vw, 400px); }
   .host-lobby { align-items: stretch; }
   .host-seats .host-action { align-self: end; }
 }
@@ -243,6 +280,18 @@
   .host-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .host-field .room-hands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .host-field .room-hands section[data-dark=true] { grid-column: 1 / -1; }
+}
+/* Portrait tablets: stack the panels and split the field 3 + 2 so the cards have room. */
+@media (min-width: 621px) and (max-width: 1100px) and (orientation: portrait) {
+  .host-play { grid-template-columns: minmax(0, 1fr); }
+  .host-board .room-board { --board-card-max: 10svh; }
+  .host-field .room-hands { --hand-card-max: 8svh; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .host-field .room-hands section > strong:first-child { font-size: 1.4rem; }
+  .host-field .room-hands small, .host-field .room-hands section > strong:last-child { font-size: 1rem; }
+  .room-scores ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .room-scores li:nth-child(2) { border-top: 0; }
+  .host-field .room-hands section { grid-column: span 2; }
+  .host-field .room-hands section:nth-child(4) { grid-column: 2 / span 2; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .room-recap li { animation: room-recap-player 1100ms ease-out both; }
