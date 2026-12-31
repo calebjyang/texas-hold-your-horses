@@ -6,6 +6,7 @@ import { DARK_HORSE, visibleLeaders } from './utils/photoFinish';
 import type { Card } from './types/game';
 import VictoryGallop from './components/VictoryGallop';
 import './room.css';
+import './host.css';
 
 type View = {
   stage: 'lobby' | 'betting' | 'totals' | 'river' | 'showdown' | 'paid'; phase: number; round: number; players: string[]; publicStacks: number[];
@@ -86,6 +87,7 @@ function Scoreboard({ view }: { view: View }) {
   const top = Math.max(0, ...stacks);
   const seats = view.players.map((name, seat) => ({ name, seat, chips: stacks[seat] }))
     .sort((a, b) => b.chips - a.chips || a.seat - b.seat);
+  const soleLeader = seats[0]?.chips !== seats[1]?.chips;
   return <aside className="room-scores" aria-label="Player chip standings">
     <h2>Chip standings</h2>
     {seats.length === 0 && <small>Waiting for players</small>}
@@ -93,7 +95,7 @@ function Scoreboard({ view }: { view: View }) {
       const rank = seats.findIndex(player => player.chips === chips) + 1;
       return <li key={seat} className={rank === 1 ? 'chip-leader' : ''}>
         <span className="chip-rank">#{rank}</span>
-        <strong className="chip-player"><span className="chip-name">{name}</span>{rank === 1 && <span className="chip-crown" aria-label="Chip leader" role="img">👑</span>}
+        <strong className="chip-player"><span className="chip-name">{name}</span>{rank === 1 && soleLeader && <span className="chip-crown" aria-label="Chip leader" role="img">👑</span>}
           {view.finish && <RaceNet key={view.round} net={view.finish.standings[seat].net} delay={600 + position * 170}/>}</strong>
         <span className="chip-track" aria-hidden="true"><span style={{width: (top ? chips / top * 100 : 0) + '%'}}/></span>
         <b>{chips.toLocaleString()} <small>chips</small></b>
@@ -102,12 +104,13 @@ function Scoreboard({ view }: { view: View }) {
   </aside>;
 }
 
-function RoomBoard({ board, round }: Pick<View, 'board' | 'round'>) {
-  if (board.length === 0) return null;
+function RoomBoard({ board, round, showSlots = false }: Pick<View, 'board' | 'round'> & { showSlots?: boolean }) {
+  if (board.length === 0 && !showSlots) return null;
+  const cards = showSlots ? Array.from({ length: 5 }, (_, index) => board[index]) : board;
   return <div className="room-board" role="group" aria-label="Community cards">
-    {board.map((card, index) => (
-      <span key={round + '-' + index} className={index === 4 ? 'race-river' : 'race-dealt'}
-        style={{ animationDelay: index < 3 ? (index * 150) + 'ms' : undefined }}>
+    {cards.map((card, index) => (
+      <span key={round + '-' + index} className={card ? (index === 4 ? 'race-river' : 'race-dealt') : undefined}
+        style={{ animationDelay: card && index < 3 ? (index * 150) + 'ms' : undefined }}>
         <RaceCard card={card}/>
       </span>
     ))}
@@ -197,6 +200,161 @@ function RoomBetSlip({ view, stack, hand, stake, busy, notice, onHand, onStake, 
   </main>;
 }
 
+function isDarkHorseUpset(finish: View['finish']) {
+  return finish?.winners.length === 1 && finish.winners[0] === DARK_HORSE;
+}
+
+function stageTitle(view: View | null) {
+  switch (view?.stage) {
+    case 'paid': return isDarkHorseUpset(view.finish) ? 'Dark Horse upset!' : 'Race results';
+    case 'showdown': return 'The Dark Horse';
+    case 'river': return 'The river';
+    case 'totals': return 'Bets are in';
+    case 'betting': return phases[view.phase];
+    default: return 'The paddock';
+  }
+}
+
+function finishCall(finish: NonNullable<View['finish']>) {
+  const { winners, score } = finish;
+  if (winners.length === handLabels.length) return 'Five-way tie · All stakes returned';
+  return winners.map(index => handLabels[index]).join(' & ') + (winners.length === 1 ? ' wins' : ' tie') + ' · ' + score;
+}
+
+function matchWinner(finish: NonNullable<View['finish']>) {
+  const best = Math.max(...finish.standings.map(player => player.chips));
+  return finish.standings.filter(player => player.chips === best).map(player => player.name).join(' & ');
+}
+
+function RoomHands({ view }: { view: View }) {
+  const scores = view.board.length === 5
+    ? (view.hands ?? []).filter(cards => cards.length === 2).map(cards => bestScore([...cards, ...view.board]))
+    : [];
+  const leaders = scores.length && !view.finish ? visibleLeaders({ scores }) : [];
+  const allHandsTie = view.finish?.winners.length === handLabels.length;
+
+  return <div className="room-hands">{handLabels.map((label, index) => {
+    const dark = index === DARK_HORSE;
+    const ranked = scores[index] && (!dark || view.finish);
+    const winner = view.finish?.winners.includes(index);
+    const leader = leaders.includes(index);
+    const onDeck = dark && leaders.length > 0;
+    const state = allHandsTie ? 'Tied' : winner ? (view.finish!.winners.length > 1 ? 'Tied winner' : 'Winner')
+      : leader ? (leaders.length > 1 ? 'Tied for lead' : 'In the lead')
+      : onDeck ? (view.stage === 'river' ? 'Up next' : 'Revealing') : '';
+    const highlight = winner ? 'race-entry--winner race-entry--called'
+      : leader ? 'race-entry--leader' : onDeck ? 'race-entry--on-deck' : undefined;
+    const odds = <small>{profitOdds(view.phase, index)}:1 profit{view.phase > 0 && ' · ' + view.totals?.[index] + ' backed'}</small>;
+    return <section key={label} className={highlight} data-dark={dark}>
+      <strong>{label}</strong>
+      {state && <span className="room-hand-state">{state}</span>}
+      <RoomPair cards={view.hands?.[index]} dark={dark}/>
+      {ranked ? <strong>{scoreName(scores[index])}</strong>
+        : view.stage === 'betting' ? odds : <strong>{view.totals?.[index]} chips</strong>}
+    </section>;
+  })}</div>;
+}
+
+type RoomHostProps = {
+  view: View | null;
+  joinURL: string;
+  busy: boolean;
+  notice: string;
+  canControl: boolean;
+  onCreate: () => void;
+  onStart: (round: number) => void;
+  onEnd: () => void;
+};
+
+function RoomHost({ view, joinURL, busy, notice, canControl, onCreate, onStart, onEnd }: RoomHostProps) {
+  const finish = view?.finish;
+  const upset = isDarkHorseUpset(finish ?? null);
+  return <main className="room room-host">
+    {view && upset && <VictoryGallop key={view.round}/>}
+    <header className="host-bar">
+      <p className="room-wordmark">Texas Hold Your Horses</p>
+      <div className="host-bar-tools">
+        {code && <p className="room-code">Room <strong>{code}</strong></p>}
+        {view && canControl && <details className="room-menu">
+          <summary>Game menu</summary>
+          <button type="button" disabled={busy} onClick={() => {
+            if (window.confirm('End this game for everyone? Starting a new game gives you a fresh room code.')) onEnd();
+          }}>End game</button>
+        </details>}
+      </div>
+    </header>
+
+    {!view && <section className="host-entry">
+      <h1>{code ? 'Opening the table…' : 'Host a table'}</h1>
+      {!code && <>
+        <p>Keep this screen open for the race. Players join on their phones over the same Wi-Fi.</p>
+        <button type="button" className="host-action" disabled={busy} onClick={onCreate}>Create room</button>
+      </>}
+    </section>}
+
+    {view?.stage === 'lobby' && <div className="host-lobby">
+      <section className="host-invite" aria-labelledby="host-lobby-title">
+        <div>
+          <h1 id="host-lobby-title">The paddock</h1>
+          <p>Scan the QR code to join from your phone on the same Wi-Fi.</p>
+          <a href={joinURL}>Open the player link</a>
+        </div>
+        <QRCodeSVG value={joinURL} size={256} marginSize={4} title="QR code to join this table"/>
+      </section>
+      <section className="host-seats" aria-labelledby="host-seats-title">
+        <div className="host-panel-title">
+          <h2 id="host-seats-title">Table seats</h2>
+          <span className="host-seat-count" role="status" aria-label={view.players.length + ' of 6 seats filled'}>{view.players.length} / 6</span>
+        </div>
+        {view.players.length === 0 ? <p>Waiting for players to join.</p>
+          : <ul>{view.players.map((name, index) => <li key={index}>{name}</li>)}</ul>}
+        {canControl && <button type="button" className="host-action" disabled={busy || view.players.length === 0}
+          onClick={() => onStart(view.round)}>Start betting</button>}
+      </section>
+    </div>}
+
+    {view && view.stage !== 'lobby' && <>
+      <section className="host-stage" aria-labelledby="host-stage-title" data-finish={Boolean(finish)}>
+        <div>
+          <p className="room-wordmark">Race {view.round}</p>
+          <h1 id="host-stage-title" aria-live="polite">{stageTitle(view)}</h1>
+          {finish && <p className="host-finish-call">{finishCall(finish)}</p>}
+          {finish?.matchOver && <p>Match winner: {matchWinner(finish)}</p>}
+        </div>
+        {view.stage === 'betting' && <dl className="host-race-status" aria-label="Betting status">
+          <div><dt>Players ready</dt><dd>{view.ready} <span>of {view.players.length}</span></dd></div>
+          <div data-urgent={view.seconds <= 5}><dt>Time left</dt><dd>{view.seconds}<span>s</span></dd></div>
+        </dl>}
+        {finish && canControl && <button type="button" className="host-action" disabled={busy}
+          onClick={() => onStart(view.round)}>{finish.matchOver ? 'Start new match' : 'Deal next race'}</button>}
+      </section>
+      <ol className="host-progress" aria-label="Race progress">
+        {phases.map((phase, index) => <li key={phase} aria-current={index === view.phase ? 'step' : undefined}
+          data-past={index < view.phase}>{phase}</li>)}
+      </ol>
+      <div className="host-play">
+        <div className="host-track">
+          <section className="host-board" aria-labelledby="host-board-title">
+            <div className="host-panel-title">
+              <h2 id="host-board-title">Community cards</h2>
+              <span>{view.board.length} of 5 dealt</span>
+            </div>
+            <RoomBoard board={view.board} round={view.round} showSlots/>
+          </section>
+          <section className="host-field" aria-labelledby="host-field-title">
+            <h2 id="host-field-title">The field</h2>
+            <RoomHands view={view}/>
+          </section>
+        </div>
+        <Scoreboard view={view}/>
+      </div>
+      {finish && <PayoutRecap key={view.round} standings={finish.standings}/>}
+    </>}
+
+    {notice && <p className="room-notice room-notice--alert" role="alert">{notice}</p>}
+  </main>;
+}
+
 export default function Room() {
   const [view, setView] = useState<View | null>(null);
   const [name, setName] = useState('');
@@ -254,94 +412,48 @@ export default function Room() {
     {host ? <a href="/?host">Start a new game</a> : <p>Scan the host’s next QR code to play again.</p>}
   </main>;
 
-  const origin = ['localhost', '127.0.0.1'].includes(location.hostname)
-    ? sessionStorage.getItem('horses-room-url-' + code) || location.origin : location.origin;
-  const joinURL = origin + '/?join=' + code;
+  if (host) {
+    const origin = ['localhost', '127.0.0.1'].includes(location.hostname)
+      ? sessionStorage.getItem('horses-room-url-' + code) || location.origin : location.origin;
+    return <RoomHost view={view} joinURL={origin + '/?join=' + code} busy={busy} notice={error || connection}
+      canControl={Boolean(sessionStorage.getItem(key))} onCreate={() => perform('create')}
+      onStart={round => perform('start', { round })} onEnd={() => perform('end')}/>;
+  }
+
   const betting = view?.stage === 'betting';
   if (betting && view.me && !view.me.locked && view.me.chips >= MIN_BET) {
     return <RoomBetSlip view={view} stack={view.me.chips} hand={hand} stake={stake} busy={busy}
       notice={error || connection} onHand={setHand} onStake={setStake}
       onLock={(picks, chips) => perform('lock', { round: view.round, phase: view.phase, picks, chips })}/>;
   }
-  const scores = view?.board.length === 5
-    ? (view.hands ?? []).filter(cards => cards.length === 2).map(cards => bestScore([...cards, ...view.board]))
-    : [];
-  const leaders = scores.length && !view?.finish ? visibleLeaders({ scores }) : [];
-  const allHandsTie = view?.finish?.winners.length === handLabels.length;
-  const upset = view?.finish?.winners.length === 1 && view.finish.winners[0] === DARK_HORSE;
-  return <main className={host && view ? 'room room-host' : 'room room-player'}>
-    {host && upset && <VictoryGallop key={view?.round}/>}
-    {host && view && sessionStorage.getItem(key) && <details className="room-menu">
-      <summary>Game menu</summary>
-      <button disabled={busy} onClick={() => {
-        if (window.confirm('End this game for everyone? Starting a new game gives you a fresh room code.')) perform('end');
-      }}>End game</button>
-    </details>}
-    <div className="room-table-head">
-      <div>
-        <header className="room-heading">
-          <p className="room-wordmark">Texas Hold Your Horses</p>
-          <h1>{!code ? 'Host a table' : view?.stage === 'paid' ? (upset ? 'Dark Horse upset!' : 'Race results') : view?.stage === 'showdown' ? 'The Dark Horse' : view?.stage === 'river' ? 'The river' : view?.stage === 'totals' ? 'Bets are in' : view?.stage === 'betting' ? phases[view.phase] : 'The paddock'}</h1>
-          {code && <p className="room-code">Room <strong>{code}</strong></p>}
-        </header>
-        {!code && <section className="room-panel">
-          <p>Open a table on the shared screen, then have players join on their phones over the same Wi-Fi.</p>
-          <button disabled={busy} onClick={() => perform('create')}>Create room</button>
-        </section>}
-        {view?.stage === 'lobby' && <>
-          {host && <section className="room-panel room-invite" aria-label="Invite players">
-            <QRCodeSVG value={joinURL} size={192} marginSize={4} title="QR code to join this table"/>
-            <div>
-              <h2>Scan to join</h2>
-              <p>Players need to be on the same Wi-Fi as the host.</p>
-              <a href={joinURL}>Open the player link</a>
-            </div>
-          </section>}
-          {!host && !view.me && <form className="room-panel room-join" onSubmit={e => { e.preventDefault(); perform('join', { name }); }}>
-            <label htmlFor="player-name">Your name</label>
-            <input id="player-name" required maxLength={24} value={name} onChange={e => setName(e.target.value)}/>
-            <button disabled={busy || view.players.length >= 6}>Join table</button>
-          </form>}
-          <p className="room-seats-status">{view.players.length}/6 seated{!host && ' · ' + (view.players.join(', ') || 'Waiting for players')}</p>
-          {host && <button disabled={busy || view.players.length === 0} onClick={() => perform('start', {round: view.round})}>Start betting</button>}
-          {view.me && <p className="room-notice" role="status">You’re in, {view.me.name}. Waiting for the host.</p>}
-        </>}
-        {betting && view && <ul className="room-round-status" aria-label="Betting status">
-          <li>{view.ready} of {view.players.length} ready</li>
-          <li><strong>{view.seconds}s</strong> left</li>
-        </ul>}
-      </div>
-    {view && <RoomBoard board={view.board} round={view.round}/>}
-    {host && view?.publicStacks && <Scoreboard view={view}/>}
-    </div>
-    {view && view.stage !== 'lobby' && <>
-      <div className="room-hands">{handLabels.map((label, i) => {
-        const ranked = scores[i] && (i !== DARK_HORSE || view.finish);
-        const winner = view.finish?.winners.includes(i);
-        const leader = leaders.includes(i);
-        const onDeck = i === DARK_HORSE && leaders.length > 0;
-        const state = allHandsTie ? 'Tied' : winner ? (view.finish!.winners.length > 1 ? 'Tied winner' : 'Winner')
-          : leader ? (leaders.length > 1 ? 'Tied for lead' : 'In the lead')
-          : onDeck ? (view.stage === 'river' ? 'Up next' : 'Revealing') : '';
-        const highlight = winner ? 'race-entry--winner race-entry--called'
-          : leader ? 'race-entry--leader' : onDeck ? 'race-entry--on-deck' : undefined;
-        const odds = <small>{profitOdds(view.phase, i)}:1 profit{view.phase > 0 && ' · ' + view.totals?.[i] + ' backed'}</small>;
-        return <section key={label} className={highlight}><strong>{label}</strong>
-          {state && <span className="room-hand-state">{state}</span>}
-          <RoomPair cards={view.hands?.[i]} dark={i === DARK_HORSE}/>
-          {ranked ? <strong>{scoreName(scores[i])}</strong>
-            : betting ? odds : <strong>{view.totals?.[i]} chips</strong>}</section>;
-      })}</div>
-      {host && view.finish && <PayoutRecap key={view.round} standings={view.finish.standings}/>}
-      {betting && view.me?.locked && <p role="status">{view.me.bets.length ? 'Locked · ' + view.me.bets.map(b => b.chips + ' on ' + handLabels[b.hand]).join(', ') : view.me.chips < MIN_BET ? 'Below the ' + MIN_BET + '-chip minimum. You’re automatically ready' : 'Pass locked'}. Watch the table.</p>}
-      {view.finish && <section aria-label="Payouts">
-        <h2>{allHandsTie ? 'Five-way tie · All stakes returned' : view.finish.winners.map(i => handLabels[i]).join(' & ') + (view.finish.winners.length === 1 ? ' wins' : ' tie')} · {view.finish.score}</h2>
-        {view.me && <p>Your race: {formatNet(view.me.net!)} · Stack: {view.me.chips} chips</p>}
-        {!host && <ul>{view.finish.standings.map((s, i) => <li key={i}>{s.name} · {formatNet(s.net)} · {s.chips} chips</li>)}</ul>}
-        {view.finish.matchOver && <p>Match winner: {view.finish.standings.filter(s => s.chips === Math.max(...view.finish!.standings.map(p => p.chips))).map(s => s.name).join(' & ')}</p>}
-        {host && <button disabled={busy} onClick={() => perform('start', {round: view.round})}>{view.finish.matchOver ? 'Start new match' : 'Deal next race'}</button>}
-      </section>}
+  return <main className="room room-player">
+    <header className="room-heading">
+      <p className="room-wordmark">Texas Hold Your Horses</p>
+      <h1>{stageTitle(view)}</h1>
+      {code && <p className="room-code">Room <strong>{code}</strong></p>}
+    </header>
+    {view?.stage === 'lobby' && <>
+      {!view.me && <form className="room-panel room-join" onSubmit={e => { e.preventDefault(); perform('join', { name }); }}>
+        <label htmlFor="player-name">Your name</label>
+        <input id="player-name" required maxLength={24} value={name} onChange={e => setName(e.target.value)}/>
+        <button disabled={busy || view.players.length >= 6}>Join table</button>
+      </form>}
+      <p className="room-seats-status">{view.players.length}/6 seated · {view.players.join(', ') || 'Waiting for players'}</p>
+      {view.me && <p className="room-notice" role="status">You’re in, {view.me.name}. Waiting for the host.</p>}
     </>}
+    {betting && view && <ul className="room-round-status" aria-label="Betting status">
+      <li>{view.ready} of {view.players.length} ready</li>
+      <li><strong>{view.seconds}s</strong> left</li>
+    </ul>}
+    {view && <RoomBoard board={view.board} round={view.round}/>}
+    {view && view.stage !== 'lobby' && <RoomHands view={view}/>}
+    {betting && view.me?.locked && <p role="status">{view.me.bets.length ? 'Locked · ' + view.me.bets.map(b => b.chips + ' on ' + handLabels[b.hand]).join(', ') : view.me.chips < MIN_BET ? 'Below the ' + MIN_BET + '-chip minimum. You’re automatically ready' : 'Pass locked'}. Watch the table.</p>}
+    {view?.finish && <section aria-label="Payouts">
+      <h2>{finishCall(view.finish)}</h2>
+      {view.me && <p>Your race: {formatNet(view.me.net!)} · Stack: {view.me.chips} chips</p>}
+      <ul>{view.finish.standings.map((standing, index) => <li key={index}>{standing.name} · {formatNet(standing.net)} · {standing.chips} chips</li>)}</ul>
+      {view.finish.matchOver && <p>Match winner: {matchWinner(view.finish)}</p>}
+    </section>}
     {(error || connection) && <p className="room-notice room-notice--alert" role="alert">{error || connection}</p>}
   </main>;
 }
