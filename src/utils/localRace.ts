@@ -7,7 +7,7 @@ export const MIN_BET = 10;
 export const STARTING_STACK = 100;
 export const PLAYER_COUNT = 3;
 export const profitMultipliers = [2, 1, 0.5] as const;
-const ranks: Exclude<Rank, '?'>[] = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+const ranks: Rank[] = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 const suits: Suit[] = ['♣', '♦', '♥', '♠'];
 const categories = ['High Card', 'One Pair', 'Two Pair', 'Three of a Kind', 'Straight', 'Flush', 'Full House', 'Four of a Kind', 'Straight Flush', 'Royal Flush'];
 
@@ -41,7 +41,7 @@ export function compareScores(a: number[], b: number[]) {
 }
 
 function scoreFive(cards: Card[]) {
-  const values = cards.map(card => ranks.indexOf(card.rank as Exclude<Rank, '?'>) + 2).sort((a, b) => b - a);
+  const values = cards.map(card => ranks.indexOf(card.rank) + 2).sort((a, b) => b - a);
   const unique = [...new Set(values)];
   const straight = unique.length === 5
     ? unique[0] - unique[4] === 4 ? unique[0] : unique.join(',') === '14,5,4,3,2' ? 5 : 0

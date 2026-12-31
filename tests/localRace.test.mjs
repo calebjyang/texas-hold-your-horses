@@ -21,7 +21,8 @@ test('deal contains 15 real, unique cards', () => {
   assert.equal(board.length, 5);
   const dealt = [...hands.flat(), ...board];
   assert.equal(new Set(dealt.map(card => card.rank + card.suit)).size, 15);
-  assert.ok(dealt.every(card => card.rank !== '?'));
+  const validRanks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  assert.ok(dealt.every(card => validRanks.includes(card.rank)));
 });
 
 test('Player 3 can win and can bust, with all stacks reset for a new match', () => {
