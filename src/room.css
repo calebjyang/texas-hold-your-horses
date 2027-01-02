@@ -193,6 +193,33 @@
   .room-bet-body { grid-template-rows: 1fr auto; }
   .room-choices { align-self: stretch; }
 }
+@media (min-width: 360px) and (max-width: 599px) and (min-height: 640px) {
+  .room-choices { grid-template-rows: 1fr 1fr .68fr; }
+  .room-choice { grid-template-columns: 1fr auto; grid-template-rows: 1fr auto; padding: clamp(4px, 2svh - 8px, 8px) 8px; }
+  .room-choice .room-pair {
+    grid-column: 1 / -1;
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    place-content: center;
+    container-type: size;
+    min-height: 42px;
+    gap: 8px;
+  }
+  /* Fit two cards and their gap above the labels, even when the board appears. */
+  .room-choice .race-card {
+    --bet-card: min(50cqw - 4px, 72cqh);
+    padding: 4% 5%;
+    border-radius: 6px;
+  }
+  .room-choice[data-dark=true] .room-pair { flex: 0 0 47%; }
+  .room-choice-details { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .room-choice-details small { font-size: 12px; }
+  .room-choice-details strong { font-size: 15px; }
+  .room-choice[data-dark=true] { display: flex; gap: 14px; }
+  .room-choice[data-dark=true] .room-choice-details { display: grid; }
+  .room-choice[data-dark=true] input { margin-left: auto; }
+}
 @media (min-width: 360px) and (max-width: 599px) and (min-height: 740px) {
   .room-bet-slip {
     --bet-card: clamp(30px, 4.3svh, 36px);
@@ -202,14 +229,6 @@
   .room-bet-phase { font-size: 13px; }
   .room-bet-header h1 { font-size: 32px; }
   .room-choices { gap: 10px; }
-  .room-choice { grid-template-columns: 1fr auto; padding: 8px min(3vw, 12px); }
-  .room-choice .room-pair { grid-column: 1 / -1; justify-content: center; gap: 7px; }
-  .room-choice-details { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
-  .room-choice-details small { font-size: 12px; }
-  .room-choice-details strong { font-size: 15px; }
-  .room-choice[data-dark=true] { display: flex; gap: 14px; }
-  .room-choice[data-dark=true] .room-choice-details { display: grid; }
-  .room-choice[data-dark=true] input { margin-left: auto; }
   .room-wager { padding: 14px; gap: 10px; font-size: 16px; }
   .room-wager button { min-height: 50px; }
 }
