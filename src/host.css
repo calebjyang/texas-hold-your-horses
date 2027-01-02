@@ -230,45 +230,29 @@
 .host-field .room-hands .race-entry--on-deck { --hand-accent: #e5c99a; }
 .host-field .room-hands .race-entry--winner { --hand-accent: #ffdf86; border-color: #ffc94f; background: #393c25; }
 .host-field :is(.race-entry--leader, .race-entry--winner) .race-card--face { outline: 2px solid var(--hand-accent); }
-.room-scores { padding: clamp(12px, 1.7vw, 22px); }
+.room-scores { padding: clamp(12px, 1.35vw, 18px); font-size: clamp(1rem, 1.2vw, 1.25rem); }
 .room-scores ol { margin: 8px 0 0; padding: 0; list-style: none; }
 .room-scores li {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: baseline;
   gap: 4px 8px;
-  padding: 7px 0;
+  padding: clamp(7px, 1.55svh, 12px) 0;
 }
 .room-scores li + li { border-top: 1px solid var(--host-rule); }
 .chip-player { min-width: 0; overflow-wrap: anywhere; }
+.room-scores b small { font-size: .8em; }
 .chip-rank, .room-scores b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chip-rank { color: var(--room-muted); }
 .chip-leader .chip-rank { color: var(--track-gold); }
 .chip-crown { margin-inline-start: 3px; }
-.chip-net { display: inline-block; margin-inline-start: .35em; padding: 1px 6px; border-radius: 5px; background: #30483e; color: #dfebdf; font-size: .9em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip-net { display: inline-block; margin-inline-start: .35em; padding: 1px 6px; border-radius: 5px; background: #30483e; color: #dfebdf; font-size: 1em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chip-net[data-result=gain] { background: #204e37; color: #b6ffca; }
 .chip-net[data-result=loss] { background: #51362e; color: #ffcab6; }
 .chip-track, .chip-track span { display: block; height: 4px; border-radius: 6px; }
 .chip-track { grid-area: 2 / 2 / 3 / -1; background: #38564c; }
 .chip-track span { background: #92baaa; transition: width .45s ease; }
 .chip-leader .chip-track span { background: #eac37e; }
-.room-recap {
-  padding: clamp(6px, .8svh, 12px);
-  border-block: 1px solid var(--host-brass);
-  background: linear-gradient(90deg, transparent, #23483a 12%, #23483a 88%, transparent);
-  text-align: center;
-}
-.room-recap h2 { color: var(--track-gold); }
-.room-recap ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
-  gap: 5px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.room-recap li { display: grid; align-content: center; border-radius: 8px; padding: 4px; overflow-wrap: anywhere; }
-.room-recap .chip-net { margin: 0; padding: 0; background: transparent; font: 700 clamp(1.65rem, min(2.7vw, 3.8svh), 3rem)/1.1 var(--track-display-font); }
 @media (min-width: 820px) {
   .host-lobby { grid-template-columns: minmax(0, 1fr) clamp(218px, 25vw, 335px); }
   .host-play { grid-template-columns: minmax(0, 1fr) clamp(230px, 21vw, 400px); }
@@ -292,14 +276,6 @@
   .room-scores li:nth-child(2) { border-top: 0; }
   .host-field .room-hands section { grid-column: span 2; }
   .host-field .room-hands section:nth-child(4) { grid-column: 2 / span 2; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .room-recap li { animation: room-recap-player 1100ms ease-out both; }
-  @keyframes room-recap-player {
-    0% { opacity: 0; transform: translateY(8px); }
-    25% { opacity: 1; transform: translateY(-2px); background: #486349; }
-    100% { opacity: 1; transform: none; background: transparent; }
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .chip-track span { transition: none; }
