@@ -138,6 +138,8 @@
 .host-board, .host-field {
   min-width: 0;
   padding: clamp(8px, min(1vw, 1.3svh), 18px);
+}
+.host-board {
   border: 1px solid var(--host-rule);
   border-radius: 12px;
   background: var(--host-panel);
@@ -178,15 +180,14 @@
   row-gap: 4px;
   min-width: 0;
   padding: clamp(6px, .6vw, 12px) clamp(5px, .5vw, 10px);
-  border: 1px solid var(--host-rule);
-  border-radius: var(--track-radius);
-  background: var(--host-surface);
+  border: 0;
+  background: none;
   box-shadow: none;
   color: var(--track-parchment);
   text-align: center;
 }
-.host-field .room-hands section[data-dark=true] { border-color: var(--host-brass); }
-.host-field .room-hands section > strong:first-child { color: var(--hand-accent); font: 700 clamp(1rem, min(1.55vw, 2.8svh), 1.9rem)/1.12 var(--track-display-font); }
+.host-field .room-hands [data-dark=true] { --hand-accent: var(--track-gold); }
+.host-field .room-hands section > strong:first-child { color: var(--hand-accent); font: 700 clamp(1rem, min(1.65vw, 2.9svh), 1.9rem)/1.12 var(--track-display-font); }
 .host-field .room-pair {
   --card-w: min(calc((100cqw - 8px) / 2), var(--hand-card-max, clamp(60px, min(11svh, calc(8svh + 22px)), 150px)));
   display: grid;
@@ -203,7 +204,7 @@
 .host-field .room-hands small, .host-field .room-hands section > strong:last-child {
   grid-row: 4;
   color: var(--room-muted);
-  font-size: clamp(.8rem, 1vw, 1.15rem);
+  font-size: clamp(.9rem, 1.2vw, 1.15rem);
   letter-spacing: 0;
   line-height: 1.2;
 }
@@ -226,9 +227,11 @@
   color: #462e08;
   font-size: clamp(15px, min(max(1.3vw, 1.9svh), 11cqw), 26px);
 }
-.host-field .room-hands .race-entry--leader { --hand-accent: #b8ffcf; border-color: #7ceba7; }
+/* Highlight the cards and result label without flashing a panel behind the hand. */
+.host-field .race-entry--called { animation: none; }
+.host-field .room-hands .race-entry--leader { --hand-accent: #b8ffcf; }
 .host-field .room-hands .race-entry--on-deck { --hand-accent: #e5c99a; }
-.host-field .room-hands .race-entry--winner { --hand-accent: #ffdf86; border-color: #ffc94f; background: #393c25; }
+.host-field .room-hands .race-entry--winner { --hand-accent: #ffdf86; }
 .host-field :is(.race-entry--leader, .race-entry--winner) .race-card--face { outline: 2px solid var(--hand-accent); }
 .room-scores { padding: clamp(12px, 1.35vw, 18px); font-size: clamp(1rem, 1.2vw, 1.25rem); }
 .room-scores ol { margin: 8px 0 0; padding: 0; list-style: none; }
