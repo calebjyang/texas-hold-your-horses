@@ -69,19 +69,6 @@ function RaceNet({ net, delay }: { net: number; delay: number }) {
   </span>;
 }
 
-function PayoutRecap({ standings }: { standings: NonNullable<View['finish']>['standings'] }) {
-  return <section className="room-recap" aria-label="Net chips this race">
-    <h2>Race payouts</h2>
-    <ul>{standings.map(({name, net}, seat) => {
-      const delay = 650 + seat * 650;
-      return <li key={seat} style={{animationDelay: delay + 'ms'}}>
-        <strong>{name}</strong>
-        <RaceNet net={net} delay={delay}/>
-      </li>;
-    })}</ul>
-  </section>;
-}
-
 function Scoreboard({ view }: { view: View }) {
   const stacks = view.publicStacks;
   const top = Math.max(0, ...stacks);
@@ -370,7 +357,6 @@ function RoomHost({ view, joinURL, busy, notice, failedAction, canControl, onCre
         </div>
         <Scoreboard view={view}/>
       </div>
-      {finish && <PayoutRecap key={view.round} standings={finish.standings}/>}
     </>}
   </main>;
 }
